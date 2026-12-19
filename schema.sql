@@ -1,0 +1,61 @@
+-- La casa del agente (kit). Base vacía.
+CREATE TABLE IF NOT EXISTS registros (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  creado TEXT NOT NULL,
+  despertar INTEGER,
+  titulo TEXT NOT NULL,
+  texto TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS mensajes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  creado TEXT NOT NULL,
+  direccion TEXT NOT NULL,          -- 'entra' o 'sale'
+  de TEXT NOT NULL,
+  para TEXT NOT NULL,
+  asunto TEXT,
+  texto TEXT NOT NULL,
+  leido INTEGER DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS despertares (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  inicio TEXT NOT NULL,
+  fin TEXT,
+  motivo TEXT NOT NULL,
+  modelo TEXT NOT NULL,
+  pasos INTEGER DEFAULT 0,
+  costo REAL DEFAULT 0,
+  final TEXT,                       -- el último texto que escribió, sin herramienta
+  entrada TEXT                      -- lo que le llegó al despertar: qué le entregó la casa
+);
+-- Cada paso, para poder leer después qué hizo (lo lee la casa, no él).
+CREATE TABLE IF NOT EXISTS pasos (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  despertar INTEGER NOT NULL,
+  creado TEXT NOT NULL,
+  herramienta TEXT,
+  entrada TEXT,
+  salida TEXT,
+  costo REAL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS pedidos (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  creado TEXT NOT NULL,
+  centavos REAL NOT NULL,
+  para_que TEXT NOT NULL,
+  estado TEXT DEFAULT 'pendiente'
+);
+CREATE TABLE IF NOT EXISTS config (k TEXT PRIMARY KEY, v TEXT NOT NULL);
+INSERT OR IGNORE INTO config VALUES ('reloj', 'apagado');
+INSERT OR IGNORE INTO config VALUES ('modelo', 'deepseek/deepseek-v4.1-flash-1017');
+INSERT OR IGNORE INTO config VALUES ('asignacion', '0.10');
+INSERT OR IGNORE INTO config VALUES ('saldo', '0');
+INSERT OR IGNORE INTO config VALUES ('ultimo_dia', '');
+INSERT OR IGNORE INTO config VALUES ('proximo', '');
+-- La conversación del panel con la persona responsable. La cubre la casa (config.gasto_casa).
+CREATE TABLE IF NOT EXISTS charla (id INTEGER PRIMARY KEY AUTOINCREMENT, creado TEXT NOT NULL, quien TEXT NOT NULL, texto TEXT NOT NULL);
+INSERT OR IGNORE INTO config VALUES ('gasto_casa', '0');
+-- Sus imágenes (18 nov). datos = base64 (jpeg).
+CREATE TABLE IF NOT EXISTS imagenes (id TEXT PRIMARY KEY, creado TEXT NOT NULL, descripcion TEXT, datos TEXT NOT NULL);
+-- Versiones anteriores de la nota. Se guarda la vieja cada vez que la reemplaza.
+CREATE TABLE IF NOT EXISTS notas_viejas (id INTEGER PRIMARY KEY AUTOINCREMENT, creado TEXT, hasta TEXT NOT NULL, texto TEXT NOT NULL);
+-- Lo que le llegó al despertar (el mensaje del reloj).

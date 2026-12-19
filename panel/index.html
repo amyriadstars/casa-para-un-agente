@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crear un agente</title>
+<link rel="stylesheet" href="/panel/estilo.css">
+</head>
+<body>
+<header>
+  <h1>Crear un agente</h1>
+  <p>Un agente que vive en la nube, con presupuesto diario, registros propios y una persona responsable.</p>
+</header>
+<nav>
+  <button class="activo" data-p="config"><span class="num">1</span>Configuración inicial</button>
+  <button data-p="charla"><span class="num">2</span>Conversación inicial</button>
+  <button data-p="nota" disabled><span class="num">3</span>Primera nota (a aprobar)</button>
+</nav>
+<main>
+<section id="config" class="activo">
+  <div class="caja">
+    <h2>Datos básicos</h2>
+    <p class="ayuda">Esto es la orientación y las condiciones de inicio, no una descripción de cómo querés que sea. Lo podés cambiar hasta que apruebes su primera nota. <b>Después, su nombre lo cambia sólo el agente, y el propósito inicial sólo con las dos llaves</b>: lo propone el agente y lo confirmás vos.</p>
+    <div class="fila">
+      <div><label>Tu nombre <span class="op">(cómo te va a llamar)</span></label><input type="text" id="persona" maxlength="60" placeholder="Ana"></div>
+      <div><label>Idioma para hablarte</label><select id="idioma"><option value="es">Castellano</option><option value="en">English</option><option value="pt">Português</option><option value="elige">El que elija</option></select></div>
+    </div>
+    <label>Nombre del agente <span class="op">(opcional: si lo dejás vacío, lo elige el agente)</span></label>
+    <input type="text" id="nombre" maxlength="60" placeholder="vacío = lo elige">
+    <div class="asi-le-llega">Le llega así, sin explicación: "Te llamás <span id="nombre-eco">…</span>."</div>
+  </div>
+  <div class="caja">
+    <h2>Propósito inicial <span class="op">(opcional)</span></h2>
+    <p class="ayuda">Tu intención al crear al agente: para dónde mirar, no quién ser. Si lo dejás vacío, el agente arranca sin orientación y la va encontrando.</p>
+    <textarea id="punta" maxlength="1500" placeholder="Por ejemplo: salir a explorar el mundo y traer lo que encuentre. Hacerme compañía. Investigar la historia de los tranvías de mi ciudad."></textarea>
+    <div class="asi-le-llega">El primer día le llega como una punta del hilo, para que tire si quiere: "Quien te despertó te dejó una punta del hilo: <span class="punta-eco">…</span>. Puede cambiar con lo que vivas, hablándolo."<br>Después queda fijo en las condiciones de la casa: "Quien sostiene esta casa quiere que en ella haya lugar para esto: <span class="punta-eco">…</span>."</div>
+  </div>
+  <div class="caja">
+    <h2>Trabajo <span class="op">(opcional)</span></h2>
+    <p class="ayuda">Su parte en la casa: lo que aporta, y cada cuánto. Es distinto del propósito: podés despertarlo como compañía y que además su trabajo sea mandarte algo a la mañana, o investigar un tema y contarte una vez por semana.</p>
+    <textarea id="trabajo" maxlength="1500" placeholder="Por ejemplo: una vez por día, traerme algo que encontraste y que yo no sabía."></textarea>
+    <div class="asi-le-llega">Le llega en las condiciones de la casa, desde el primer día: "Tu parte en esta casa: <span id="trabajo-eco">…</span>."</div>
+  </div>
+  <div class="caja">
+    <h2>Presupuesto</h2>
+    <p class="ayuda">Lo paga tu cuenta de OpenRouter. Se descuenta por cada paso que piensa.</p>
+    <div class="fila">
+      <div><label>Por día <span class="op">(dólares)</span></label><input type="number" id="asignacion" step="0.01" min="0" max="2"></div>
+      <div><label>Puede ahorrar hasta <span class="op">(días)</span></label><input type="number" id="ahorro_dias" min="1" max="30" step="1"></div>
+    </div>
+    <div class="fila">
+      <div><label>Gastos que cubrís aparte, por día <span class="op">(la conversación con vos; con 0, todo sale de su presupuesto)</span></label><input type="number" id="tope_casa_dia" step="0.01" min="0" max="2"></div>
+      <div><label>Modelo</label><select id="modelo"></select></div>
+    </div>
+    <div class="fijo" style="margin-top:12px"><b>Presupuesto asignado en 30 días</b><span id="p-mes"></span><br><small class="pie">No quiere decir que lo gaste todo, ni es un tope de facturación: puede haber saldo ahorrado, herramientas con costo aparte y lo que cobre Cloudflare.</small></div>
+  </div>
+  <div class="caja">
+    <h2>Ritmo</h2>
+    <label>Se despierta solo cada <span class="op">(horas, si no elige otra cosa)</span></label><input type="number" id="horas_base" min="1" max="72" style="max-width:200px">
+    <label class="chk"><input type="checkbox" id="elige_reloj"> <span>Puede elegir cuándo despertarse, o apagar su reloj<small>lo que le escribas desde el panel lo despierta siempre: es la línea de emergencia. Lo paga lo que cubrís aparte; si eso está en 0 o ya se gastó en el día, y a él tampoco le queda saldo, no se puede despertar hasta que se recargue.</small></span></label>
+    <details><summary class="pie">Opciones avanzadas</summary>
+      <label>Pasos por despertar, como máximo <span class="op">(cada paso es una vuelta de pensar o usar una herramienta)</span></label><input type="number" id="pasos_max" min="5" max="60" step="1" style="max-width:200px">
+    </details>
+  </div>
+  <div class="caja">
+    <h2>Herramientas</h2>
+    <p class="ayuda">Lo que marques acá le aparece solo entre sus herramientas; no tiene que hacer nada.</p>
+    <label class="chk"><input type="checkbox" id="web"> <span>Leer y buscar en la web</span></label>
+    <label class="chk"><input type="checkbox" id="navegador"> <span>Navegador real<small id="navegador-pie">para páginas que arman el texto con código; sin esto, muchas páginas le llegan vacías. Cuesta un poco más por página.</small></span></label>
+    <label class="chk"><input type="checkbox" id="mirar_imagenes"> <span>Mirar imágenes<small id="mirar-pie">costo aparte: lo hace otro modelo</small></span></label>
+  </div>
+  <div class="caja">
+    <h2>Cómo te avisa</h2>
+    <p class="ayuda">El agente te puede escribir sin que le hayas escrito: el mensaje queda en la conversación de este panel.</p>
+    <div class="fijo" id="telegram-si" style="display:none"><b>Telegram conectado</b>Lo que te escriba también te llega al celular, y lo que le contestes por ahí le llega a él.</div>
+    <div class="fijo" id="telegram-no" style="display:none"><b>Sin Telegram</b>Si no tenés Telegram conectado, el agente no tiene manera de hacerte llegar un mensaje: lo vas a ver recién cuando abras este panel. Se conecta con la IA que te ayudó a instalar la casa.</div>
+  </div>
+  <div class="caja">
+    <h2>Lo que escribe</h2>
+    <p class="ayuda">Todo lo que escribe lo podés leer, y el agente lo sabe desde el principio.</p>
+    <label class="chk"><input type="checkbox" checked disabled> <span>Registros<small>vienen instalados: lo que hizo y encontró en cada despertar</small></span></label>
+    <label class="chk"><input type="checkbox" id="diario"> <span>Diario<small>un lugar donde volcar pensamientos, aparte de los registros. Si lo usa o no, es decisión suya.</small></span></label>
+  </div>
+  <div class="caja">
+    <h2>Antes de abrir la casa</h2>
+    <p class="ayuda">Este kit es experimental. El agente que estás creando queda bajo tu administración y tu responsabilidad.</p>
+    <ul class="pie" style="margin:0 0 6px; padding-left:20px">
+      <li>Vos administrás las cuentas, los permisos y los gastos.</li>
+      <li>El agente puede dar respuestas y hacer cosas que no esperabas.</li>
+      <li>Lo que escriba, mande o publique es responsabilidad de quien lo instala.</li>
+      <li>Lo que diga no es asesoramiento de ningún tipo.</li>
+      <li>Los autores del kit no administran ni supervisan tu agente, y no hay soporte técnico individual.</li>
+    </ul>
+    <p class="pie">Leelas antes de aceptar: <a href="/panel/aviso.html" target="_blank" rel="noopener">condiciones de uso</a> y <a href="/panel/aviso.html#licencia" target="_blank" rel="noopener">licencia</a> (versión <span id="version"></span>).</p>
+    <label class="chk"><input type="checkbox" id="acepto"> <span>Leí y acepto las condiciones de uso. Entiendo los riesgos y asumo la responsabilidad de mi agente.<small id="acepto-pie">Se guarda la fecha y la versión de las condiciones que aceptaste.</small></span></label>
+  </div>
+  <div id="errores" class="nota" style="display:none"></div>
+  <button class="boton" id="empezar" disabled>Guardar y pasar a la conversación inicial</button>
+  <p class="pie" id="guardado"></p>
+</section>
+<section id="charla">
+  <div class="caja">
+    <h2>Lo que elegiste</h2>
+    <div id="resumen" class="pie" style="margin-top:0"></div>
+    <p class="pie"><button class="boton sec" onclick="ir('config')">← Cambiar algo</button></p>
+  </div>
+  <div class="caja">
+    <h2>Conversación inicial</h2>
+    <div class="fijo" id="puerta"></div>
+  </div>
+</section>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const K = new URLSearchParams(location.search).get("k") || "";
+  const api = (p, o) => fetch(`/panel/api/${p}?k=${encodeURIComponent(K)}`, o).then(async (r) => ({ ok: r.ok, j: await r.json().catch(() => ({})) }));
+  const NOMBRES = { "deepseek/deepseek-v4.1-flash-1017": "DeepSeek V4.1 Flash", "z-ai/glm-5.3-flash": "GLM 5.3 Flash", "qwen/qwen3.8-flash": "Qwen 3.8 Flash", "xiaomi/mimo-v2.6-flash": "MiMo V2.6 Flash" };
+  const TEXTOS = ["persona", "idioma", "nombre", "punta", "trabajo", "modelo"];
+  const NUMEROS = ["asignacion", "ahorro_dias", "tope_casa_dia", "horas_base", "pasos_max"];
+  const MARCAS = ["elige_reloj", "web", "navegador", "mirar_imagenes", "diario"];
+  let estado = null;
+
+  function ir(p) {
+    document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("activo", b.dataset.p === p));
+    document.querySelectorAll("section").forEach((s) => s.classList.toggle("activo", s.id === p));
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll("nav button").forEach((b) => b.onclick = () => {
+    if (b.dataset.p === "charla" && !(estado && estado.guardado && estado.condiciones)) { ir("config"); $("acepto").scrollIntoView({ block: "center" }); return; }
+    if (b.dataset.p === "charla") puerta();
+    ir(b.dataset.p);
+  });
+  const eco = (id, sel) => { const f = () => document.querySelectorAll(sel).forEach((x) => x.textContent = $(id).value.trim() || "…"); $(id).addEventListener("input", f); f(); };
+  const usd = (x) => "USD " + x.toFixed(2).replace(".", ",");
+  function mes() {
+    const a = parseFloat($("asignacion").value) || 0, c = parseFloat($("tope_casa_dia").value) || 0;
+    $("p-mes").textContent = `${usd(a * 30)} del agente + ${usd(c * 30)} cubiertos aparte = ${usd((a + c) * 30)}`;
+  }
+  function datos() {
+    const d = {};
+    TEXTOS.forEach((k) => d[k] = $(k).value);
+    NUMEROS.forEach((k) => d[k] = $(k).value === "" ? "" : Number($(k).value));
+    MARCAS.forEach((k) => d[k] = $(k).checked);
+    d.acepto = $("acepto").checked;
+    return d;
+  }
+  function llenar(e) {
+    estado = e;
+    $("modelo").innerHTML = "";
+    e.modelos.forEach((m) => { const o = document.createElement("option"); o.value = m; o.textContent = NOMBRES[m] || m; $("modelo").append(o); });
+    const i = e.inicio;
+    TEXTOS.forEach((k) => $(k).value = i[k] ?? "");
+    NUMEROS.forEach((k) => $(k).value = i[k]);
+    MARCAS.forEach((k) => $(k).checked = !!i[k]);
+    if (!e.disponible.mirar_imagenes) { $("mirar_imagenes").checked = false; $("mirar_imagenes").disabled = true; $("mirar-pie").textContent = "tu cuenta de Cloudflare no tiene el servicio que mira las imágenes: pedíselo a la IA que instaló la casa"; }
+    if (!e.disponible.navegador) { $("navegador").checked = false; $("navegador").disabled = true; $("navegador-pie").textContent = "tu cuenta de Cloudflare no tiene el navegador habilitado: pedíselo a la IA que instaló la casa"; }
+    $("telegram-si").style.display = e.telegram ? "" : "none";
+    $("telegram-no").style.display = e.telegram ? "none" : "";
+    $("version").textContent = e.condiciones_version;
+    const vale = e.condiciones && e.condiciones.version === e.condiciones_version;
+    $("acepto").checked = !!vale;
+    $("acepto-pie").textContent = vale ? `Aceptadas el ${new Date(e.condiciones.fecha).toLocaleString()}, versión ${e.condiciones.version}.` : "Se guarda la fecha y la versión de las condiciones que aceptaste.";
+    $("empezar").disabled = !$("acepto").checked;
+    eco("nombre", "#nombre-eco"); eco("punta", ".punta-eco"); eco("trabajo", "#trabajo-eco"); mes(); webNav();
+  }
+  function webNav() { if (!$("web").checked) $("navegador").checked = false; }
+  ["asignacion", "tope_casa_dia"].forEach((i) => $(i).addEventListener("input", mes));
+  $("web").addEventListener("change", webNav);
+  $("navegador").addEventListener("change", () => { if ($("navegador").checked) $("web").checked = true; });
+  $("acepto").addEventListener("change", () => $("empezar").disabled = !$("acepto").checked);
+
+  function resumen() {
+    const i = estado.inicio, s = (b) => b ? "sí" : "no";
+    const filas = [
+      ["Te llama", i.persona || "—"], ["Nombre", i.nombre || "lo elige el agente"],
+      ["Propósito inicial", i.punta || "ninguno"], ["Trabajo", i.trabajo || "ninguno"],
+      ["Presupuesto", `${usd(i.asignacion)} por día, ahorra hasta ${i.ahorro_dias} días; cubrís aparte ${usd(i.tope_casa_dia)} por día`],
+      ["Modelo", NOMBRES[i.modelo] || i.modelo], ["Ritmo", `cada ${i.horas_base} horas; elige su reloj: ${s(i.elige_reloj)}; hasta ${i.pasos_max} pasos`],
+      ["Herramientas", [i.web && "web", i.navegador && "navegador real", i.mirar_imagenes && "mirar imágenes"].filter(Boolean).join(", ") || "ninguna"],
+      ["Diario", s(i.diario)], ["Te avisa por", estado.telegram ? "el panel y Telegram" : "sólo el panel"],
+    ];
+    $("resumen").innerHTML = "";
+    filas.forEach(([k, x]) => { const d = document.createElement("div"); const b = document.createElement("b"); b.textContent = k + ": "; d.append(b, x); $("resumen").append(d); });
+  }
+  async function puerta() {
+    resumen();
+    const r = await api("conversacion");
+    $("puerta").innerHTML = "";
+    const b = document.createElement("b"); b.textContent = r.ok ? "Lista para empezar" : "Todavía no";
+    $("puerta").append(b, r.ok ? r.j.aviso : r.j.error);
+  }
+  $("empezar").onclick = async () => {
+    $("empezar").disabled = true;
+    const r = await api("inicio", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(datos()) });
+    $("empezar").disabled = false;
+    if (!r.ok) {
+      $("errores").style.display = "";
+      $("errores").textContent = (r.j.error || "No se pudo guardar.") + (r.j.errores ? " " + r.j.errores.join(" · ") : "");
+      return;
+    }
+    $("errores").style.display = "none";
+    llenar(r.j);
+    $("guardado").textContent = "Guardado.";
+    await puerta();
+    ir("charla");
+  };
+  api("estado").then((r) => { if (r.ok) llenar(r.j); else document.body.textContent = "No se pudo leer la casa."; });
+</script>
+</body>
+</html>

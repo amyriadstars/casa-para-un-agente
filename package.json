@@ -1,0 +1,17 @@
+{
+  "name": "casa-kit",
+  "private": true,
+  "dependencies": {
+    "@cloudflare/puppeteer": "^2.0.1"
+  },
+  "devDependencies": {
+    "wrangler": "4.176.0"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "workerd@1.20261216.1": true
+  }
+}

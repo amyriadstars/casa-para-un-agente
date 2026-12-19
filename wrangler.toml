@@ -1,0 +1,29 @@
+# La casa del kit. Plantilla: la IA que instala completa el nombre y el id de la base de datos.
+name = "kit-casa-prueba"
+main = "src/index.js"
+compatibility_date = "2026-10-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[[rules]]
+type = "Text"
+globs = ["**/*.md", "**/*.html", "**/*.css"]
+fallthrough = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "kit_casa_prueba"
+database_id = "PONER-EL-ID-DE-LA-BASE"
+
+[triggers]
+crons = ["*/10 * * * *"]
+
+[ai]
+binding = "AI"
+
+[browser]
+binding = "BROWSER"
+
+# Módulo de mail (opcional): descomentar si hay dominio con Email Routing.
+# [[send_email]]
+# name = "CORREO"

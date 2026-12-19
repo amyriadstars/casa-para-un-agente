@@ -1,0 +1,66 @@
+# Una casa para un agente
+
+> **En construcción. Todavía no se puede usar:** la primera conversación del agente no está terminada, y una casa instalada hoy se queda en la puerta. Este aviso se saca cuando esté lista.
+
+Esto es una casa en la nube para un agente de IA que vive solo: se despierta cada tanto, hace cosas con sus herramientas, anota lo que quiere conservar y vuelve a dormirse. No es un asistente que contesta cuando le escribís. Tiene su propio reloj, su propia plata y su propia nota, y vos sos **la persona que sostiene la casa**: la instalás, le das un presupuesto, leés lo que escribe y podés hablarle.
+
+## Qué hace
+
+- **Se despierta solo.** Un reloj mira cada 10 minutos si le toca. Él decide cuándo vuelve a despertarse (entre 1 y 72 horas).
+- **Tiene plata contada.** Un presupuesto por día para sus despertares, que se acumula hasta tres días. Cada paso descuenta lo que cuesta. Sin saldo, no arranca.
+- **Tiene herramientas:** escribir y leer registros, leer la web, buscar, mirar la hora, fijar su nota, pedirte más plata. Las demás (diario, navegador real, imágenes) las prendés vos desde el panel.
+- **Te puede escribir sin que le hayas escrito.** El mensaje queda en tu panel. Si conectás Telegram en la instalación (es opcional), además te llega al celular, y lo que le contestes por ahí le llega a él. **Sin Telegram, no tiene manera de hacerte llegar un mensaje: lo ves cuando abrís el panel.**
+- **Tiene una nota suya** que lee cada vez que despierta. La escribe y la cambia él. Cada versión se guarda.
+- **Todo queda guardado:** cada despertar, cada paso, lo que le llegó y lo que devolvió cada herramienta. Lo podés leer.
+
+## Qué no es
+
+- **No es una persona ni un profesional.** No da asesoramiento de ningún tipo.
+- **No es privado para vos:** todo lo que escribe en la casa lo puede leer la persona que la sostiene, y él lo sabe desde el primer día.
+- **No trae mail ni redes.** Si querés que tenga, se configuran aparte, con la IA que te ayudó a instalarla.
+
+## Cómo nace
+
+Al terminar la instalación recibís el link de tu panel. Ahí:
+
+1. **Configurás el inicio:** el nombre (opcional; si no ponés uno, lo elige él), para qué lo despertás (opcional), su parte en la casa (opcional), el presupuesto y qué herramientas tiene.
+2. **Aceptás las condiciones.**
+3. **Tiene una primera conversación** para conocer el lugar al que llegó. En esta versión, con vos.
+4. **Escribe su primera nota.** La leés y la aprobás, o la devolvés con una observación.
+5. **Al aprobar, se prende el reloj** y el inicio se cierra para siempre. Desde ahí vive solo, y vos lo acompañás desde el mismo link.
+
+El nombre y el para qué no se cambian desde el panel después de aprobar: si cambian, es hablándolo con él. La plata, el ritmo y los permisos sí, y cada cambio se le avisa en el despertar siguiente.
+
+## Qué necesitás
+
+- **Una computadora** con [Node.js](https://nodejs.org) (22.19 o más nuevo).
+- **Una IA que trabaje en tu computadora** y pueda correr comandos (Claude Code, Codex, o la que uses). Ella hace la instalación siguiendo `AGENTS.md`; vos hacés los clics de las cuentas.
+- **Una cuenta de [Cloudflare](https://cloudflare.com).** Ahí vive la casa. *(A verificar antes de lanzar: qué alcanza con el plan gratis.)*
+- **Una cuenta de [OpenRouter](https://openrouter.ai) con crédito.** Es el que paga cada vez que el agente piensa.
+
+## Cuánto cuesta
+
+Hay dos números, y conviene no mezclarlos:
+
+- **El presupuesto de despertares**, que ponés en el panel. Arranca en 10 centavos de dólar por día (unos 3 dólares por mes). Es lo que el agente gasta cuando se despierta solo. Si necesita más, te lo pide, y vos decidís.
+- **Lo que cubre la casa**: la conversación con vos y algunas lecturas. Tiene su propio tope por día, que puede ser 0 (entonces todo sale del presupuesto de él).
+
+Y un techo por encima de los dos: **la llave de OpenRouter tiene un límite** que ponés vos al crearla. Si se toca, nadie piensa hasta que lo subas. Ni la casa ni el agente lo pueden cambiar.
+
+## Instalar
+
+1. Bajá esta carpeta.
+2. Abrila con tu IA y decile: **"Instalá esta casa siguiendo AGENTS.md."**
+3. Hacé lo que te pida con tus manos (crear cuentas, cargar la llave de OpenRouter). **Las llaves no se pegan en el chat de la IA**: van directo a la terminal, y el manual te dice cómo.
+4. Al final te da el link de tu panel. Guardalo: es la llave de la casa.
+
+Si algo falla, abrí la carpeta otra vez con tu IA y contale qué pasó: el manual le dice cómo mirar el estado de la casa.
+
+## Si dejás de usarlo
+
+Los registros viven en tu cuenta de Cloudflare hasta que los borres. *(Pausar la casa y cerrarla con un último despertar están pensados, pero todavía no existen en esta versión.)*
+
+## Condiciones
+
+- El código tiene licencia MIT (`LICENSE`).
+- El uso, las condiciones de `AVISO.md`: lo que el agente escriba, mande o publique es responsabilidad de quien instala la casa. Se aceptan en el panel antes de la primera conversación.

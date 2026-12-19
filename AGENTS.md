@@ -1,0 +1,162 @@
+# AGENTS.md — cómo instalar esta casa
+
+*Para la IA que instala. Si sos una persona, leé `README.md`.*
+
+> **En construcción.** Si la persona no te dijo que está probando el kit a propósito, avisale antes de empezar: todavía no se puede usar, porque la primera conversación del agente no está terminada.
+
+Vas a instalar, en la cuenta de Cloudflare de la persona que te lo pidió, una casa para un agente que vive solo. **No conocés esta casa y no hay nadie a quien preguntarle por ella**: todo lo que necesitás está acá. Al final, la persona recibe el link de su panel; desde ahí hace todo lo demás (el nombre, el inicio, la primera conversación). **Vos no configurás al agente ni hablás con él.**
+
+## Reglas
+
+1. **Las llaves no pasan por el chat.** La de OpenRouter la carga la persona en su propia terminal. Las otras dos las generás vos y van directo a un archivo y a `wrangler secret put`: nunca las escribas en tu respuesta.
+2. **Corré todos los comandos desde esta carpeta** (la que tiene `wrangler.toml`). Nunca uses `--prefix`, `--config` ni `cd` a otra carpeta con wrangler: si la persona ya tiene otras casas o workers, wrangler puede tomar la configuración equivocada y pisar otro servicio.
+3. **No toques** `semilla.md`, `herramientas.md`, `src/`, `schema.sql` ni `instalar.mjs`. Son la casa. Lo único que editás es `wrangler.toml` (dos líneas, abajo).
+4. **Si un paso no sale como dice acá, pará.** No improvises un arreglo: anotá en `NOTAS-DE-INSTALACION.md` (en esta carpeta) qué paso era, qué comando, qué salió y qué esperabas, y contale a la persona. Si encontrás el arreglo, anotalo también. **Cada vez que te salgas de este manual, va a ese archivo**: así se corrige el manual.
+5. **Antes de cada paso que hace la persona con sus manos, decíselo claro y esperá a que te diga que lo hizo.**
+
+## Qué necesitás vos, y qué necesita la computadora
+
+- **Vos tenés que poder correr comandos en la computadora de la persona** (una terminal). Si sos una IA de chat sin terminal, no podés instalar esta casa: decíselo a la persona.
+- **Node.js 22.19 o más nuevo.** Chequeo: `node --version`. Si no está, o es más viejo, que la persona instale la versión LTS desde nodejs.org.
+- **Dependencias:** `npm install` en esta carpeta. Tiene que terminar sin errores (los avisos de versiones no importan). Instala también Wrangler, el programa de Cloudflare, en la versión exacta con la que se probó esta casa: `npx wrangler --version` tiene que decir `4.176.0`. **No lo actualices** aunque te lo sugiera.
+- **Nada más.** Los comandos de este manual andan igual en Windows, Mac y Linux. Lo que en otras guías se hace con `curl`, redirecciones o `openssl`, acá lo hace `instalar.mjs`, con Node, porque esas cosas cambian de una terminal a otra (en la PowerShell de Windows, `curl` es otro programa y `<` no existe).
+
+## Los pasos
+
+### 1. Cloudflare — *la persona*
+
+Que cree una cuenta en cloudflare.com si no tiene. Después, vos corrés:
+
+```
+npx wrangler login
+```
+
+Abre el navegador; la persona acepta. Chequeo: `npx wrangler whoami` muestra su mail y su cuenta. **Si tiene más de una cuenta**, preguntale en cuál va la casa y anotá el id de la cuenta: lo vas a necesitar si wrangler pregunta.
+
+### 2. El nombre de la casa — *vos, con la persona*
+
+Pedile un nombre corto para la casa, en minúsculas, sin espacios ni acentos (ej.: `casa-de-algo`). **No es el nombre del agente**: es el de la dirección web. En `wrangler.toml` cambiá:
+
+- `name = "kit-casa-prueba"` → `name = "<el nombre>"`
+- `database_name = "kit_casa_prueba"` → `database_name = "<el nombre con _ en vez de ->"`
+
+Antes, mirá que ese nombre no exista ya en su cuenta: `npx wrangler deployments list --name <el nombre>` tiene que dar error de que no existe. Si existe, elegí otro: **no se pisa un worker de la persona**.
+
+### 3. La base de datos — *vos*
+
+```
+npx wrangler d1 create <database_name>
+```
+
+Devuelve un `database_id`. Ponelo en `wrangler.toml`, en lugar de `PONER-EL-ID-DE-LA-BASE`. Después:
+
+```
+npx wrangler d1 execute <database_name> --remote --file schema.sql
+```
+
+Chequeo: termina sin error. Se puede correr dos veces sin romper nada.
+
+### 4. Las dos llaves de la casa — *vos*
+
+```
+node instalar.mjs llaves <el nombre>
+```
+
+Crea dos llaves al azar en una carpeta **fuera de esta**, `.casas/<el nombre>/` dentro de la carpeta de usuario de la persona, y las carga como secretos. Chequeo: termina con `Listo`. Si se corta, se puede correr de nuevo: no cambia las llaves que ya existen.
+
+- `CASA_KEY` es la llave de administración: la usás vos (o la IA que la mantenga después) para mirar y arreglar la casa. La persona no la necesita.
+- `CHARLA_KEY` va adentro del link del panel. Quien tenga ese link puede entrar a la casa.
+
+Si `secret put` dice que el worker no existe y ofrece crearlo, aceptá.
+
+### 5. OpenRouter — *la persona*
+
+Que haga esto en openrouter.ai, con sus manos:
+
+1. Crear cuenta y **cargar crédito**.
+2. En *Keys*, crear una llave nueva **con límite de gasto** (sugerido: 5 dólares). Ese límite es el techo de todo: si se toca, el agente no piensa hasta que lo suba.
+3. Copiar la llave.
+
+Después, **que ella misma corra en su terminal**, en esta carpeta:
+
+```
+npx wrangler secret put OPENROUTER_KEY
+```
+
+y pegue la llave cuando se la pida. **Vos no la ves ni la pedís.** Chequeo: `npx wrangler secret list` muestra `CASA_KEY`, `CHARLA_KEY` y `OPENROUTER_KEY`.
+
+### 6. Subir la casa — *vos*
+
+```
+npx wrangler deploy
+```
+
+Devuelve la dirección: `https://<el nombre>.<subdominio>.workers.dev`. Anotala. Después:
+
+```
+node instalar.mjs probar <el nombre> <la dirección>
+```
+
+Tiene que dar cuatro `OK`: la casa contesta, el admin sin llave dice que no, el admin con llave contesta, y **el reloj está apagado**: la casa se instala dormida, y no se despierta hasta que la persona apruebe la primera nota. (Una casa recién subida puede tardar un minuto en contestar: si el primero da `MAL`, esperá y probá otra vez antes de anotarlo.)
+
+### 7. Telegram, para que el agente le pueda avisar — *la persona y vos, opcional*
+
+Sin esto, **el agente no tiene manera de hacerle llegar un mensaje a la persona**: lo que le escriba queda en el panel, y ella lo ve recién cuando lo abre. Explicáselo así y preguntale si lo quiere. Si no tiene Telegram o no lo quiere, salteá este paso: se puede hacer después.
+
+1. *La persona*, en Telegram: le escribe a `@BotFather`, manda `/newbot`, elige un nombre y un usuario para el bot. BotFather le da una llave (un texto largo con dos puntos en el medio). **No te la pega a vos.**
+2. *La persona*, en su terminal, en esta carpeta: `npx wrangler secret put TELEGRAM_TOKEN`, y pega la llave cuando se la pida.
+3. *Vos*:
+
+```
+node instalar.mjs telegram <el nombre> <la dirección>
+```
+
+La primera vez da `FALTA UN PASO` con un código (`casa-` y ocho letras y números) y el usuario del bot. **Ese código sí se lo mostrás**: no es una llave, sirve una sola vez y vence en 30 minutos. Así la casa sabe que el chat es el de la persona y no el de cualquiera que le haya escrito al bot.
+
+4. *La persona*, en Telegram: abre el chat con su bot y le manda el código, solo.
+5. *Vos*: el mismo comando otra vez. Tiene que dar `OK`, y a la persona le llega un saludo del bot.
+
+- `ESPERANDO`: el código todavía no llegó al bot. Si venció, agregá `--nuevo` al final para pedir otro.
+- `A MEDIAS`: quedó conectado, pero el saludo no salió. **No le pidas a la persona que le escriba al bot para probar**: corré `node instalar.mjs telegram-estado <el nombre> <la dirección>`, que mira el registro técnico de Telegram y manda un mensaje de prueba de la casa a la persona. (Mientras la casa no abrió, lo que la persona le escriba al bot no le llega al agente: el bot le contesta que todavía no abrió.)
+- `MAL`: quedó desconectado. Leé el error, anotalo y volvé a correr desde el punto 3.
+
+Para desconectarlo más adelante: `node instalar.mjs sacar-telegram <el nombre> <la dirección>`.
+
+### 8. El link del panel — *vos, para la persona*
+
+`<la dirección>/panel?k=<lo que hay en panel_key.txt>`
+
+**Ésta es la única vez que mostrás una llave**, porque el link es de ella. Decile que lo guarde como guarda una contraseña, que ahí empieza todo, y que si lo pierde, la llave está en `.casas/<el nombre>/panel_key.txt`, en su carpeta de usuario.
+
+Si anotaste algo en `NOTAS-DE-INSTALACION.md`, contale qué.
+
+## Si se cortó a mitad de camino
+
+Mirá en qué estado está, en este orden, y seguí desde el primero que falte:
+
+| chequeo | si falta, volvé al paso |
+|---|---|
+| `npx wrangler whoami` muestra la cuenta | 1 |
+| `wrangler.toml` tiene otro `name` y un `database_id` real | 2 y 3 |
+| `npx wrangler d1 list` muestra la base | 3 |
+| `npx wrangler d1 execute <database_name> --remote --command "SELECT v FROM config WHERE k = 'reloj'"` devuelve `apagado` (si da error de tabla, falta el esquema: la segunda mitad del paso 3) | 3 |
+| la carpeta `.casas/<el nombre>/` del usuario tiene las dos llaves | 4 |
+| `npx wrangler secret list` muestra las tres | 4 y 5 |
+| `node instalar.mjs probar …` da cuatro OK | 6 |
+| si la persona quiso Telegram: le llegó el saludo del bot | 7 |
+
+## Errores comunes
+
+- **`wrangler` pide login otra vez:** volvé al paso 1.
+- **`d1 execute` dice que no encuentra la base:** el `database_name` de `wrangler.toml` no es igual al que creaste, o falta el `database_id`.
+- **`deploy` falla por el navegador (`[browser]`) o por la IA (`[ai]`):** la cuenta puede no tenerlos habilitados. Anotalo en las notas y preguntale a la persona antes de sacar nada.
+- **El reloj no aparece en el panel de Cloudflare:** aparece recién después del primer `deploy`.
+
+## Después de instalada
+
+Si la persona vuelve a pedirte ayuda con la casa:
+
+- **Para ver el estado:** `npx wrangler tail` muestra en vivo lo que hace la casa, y `/admin/todo` (con la llave de `casa_key.txt`) devuelve todo lo que guarda. *(Un botón de informe en el panel está pensado, pero todavía no existe.)*
+- **No toques** la base con datos adentro (no vuelvas a correr un esquema distinto), ni la nota del agente, ni sus registros.
+- **Los límites, el presupuesto y los permisos se cambian desde el panel**, por la persona. No los cambies vos por la base ni por el admin, salvo que ella te lo pida.
+- **Mail, mensajería u otros módulos:** no vienen instalados. Si la persona los quiere, es un trabajo aparte, y el agente tiene que enterarse de que los tiene.
