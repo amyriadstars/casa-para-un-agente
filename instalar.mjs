@@ -19,6 +19,11 @@ function pedirOculto(pregunta) {
   return new Promise((res) => rl.question(pregunta, (r) => { rl.close(); process.stdout.write("\n"); res(String(r).trim()); }));
 }
 
+function esperarEnter(texto) {
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  return new Promise((res) => rl.question(texto, () => { rl.close(); res(); }));
+}
+
 // Lee la llave del portapapeles: la persona la copia y no tiene que pegar nada en ningún lado.
 // (Pegar en un campo oculto de PowerShell es frágil: a veces llega vacío y nadie lo ve.)
 function delPortapapeles() {
@@ -50,8 +55,19 @@ if (cmd === "llaves") {
   // bloquear npx.ps1, y el prompt de wrangler muestra un solo asterisco y no dice si llegó algo.
   const esOR = cmd === "openrouter";
   const que = esOR ? "la llave de OpenRouter" : "la llave del bot de Telegram";
-  // Primero el portapapeles; si no hay nada ahí (o viene por una tubería), se la pide sin mostrarla.
-  let llave = process.stdin.isTTY ? delPortapapeles() : "";
+  // El orden no puede depender de la persona: para correr este comando lo copió y lo pegó, así que el
+  // portapapeles tiene EL COMANDO. Se espera a que copie la llave, y recién ahí se lee.
+  let llave = "";
+  if (process.stdin.isTTY) {
+    const donde = esOR ? "la página de llaves de OpenRouter" : "el chat con BotFather";
+    for (let intento = 1; intento <= 3 && !llave; intento++) {
+      await esperarEnter(`\nAhora andá a ${donde}, copiá ${que} con el botón de copiar, y volvé acá a apretar Enter. `);
+      const leido = delPortapapeles();
+      if (!leido) { console.log("No encontré nada copiado."); continue; }
+      if (/instalar\.mjs|\s/.test(leido)) { console.log(`Lo que tenés copiado no es ${que}${/instalar\.mjs/.test(leido) ? " (todavía es el comando)" : " (tiene espacios o varias líneas)"}. Copiá sólo la llave.`); continue; }
+      llave = leido;
+    }
+  }
   if (llave) console.log(`Leí ${que} del portapapeles (${llave.length} caracteres). No la muestro.`);
   else {
     llave = await pedirOculto(`No encontré nada copiado. Pegá ${que} y apretá Enter (no se va a ver): `);
