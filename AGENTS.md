@@ -142,6 +142,13 @@ Para desconectarlo más adelante: `node instalar.mjs sacar-telegram <el nombre> 
 
 Si anotaste algo en `NOTAS-DE-INSTALACION.md`, contale qué.
 
+### Al terminar — *vos, para la persona*
+
+- **Decile qué quedó para después**, si postergó algo (por ejemplo Telegram), y que no hay apuro: se puede hacer cualquier día.
+- **Decile cómo volver:** que guarde esta charla con vos, o que abra esta misma carpeta con su IA cuando quiera cambiar algo. El manual se lee solo, así que la IA de ese día sabe dónde está parada.
+
+**A lo largo de toda la instalación:** cuando un paso se pueda dejar para después sin que la casa quede rota (Telegram es el único hoy), decíselo así cuando llegues a él: *"esto lo podés hacer ahora o después"*. Lo que no se puede postergar, no lo ofrezcas como opcional.
+
 ## Si se cortó a mitad de camino
 
 Mirá en qué estado está, en este orden, y seguí desde el primero que falte:
