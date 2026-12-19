@@ -31,12 +31,17 @@ Al terminar la instalación recibís el link de tu panel. Ahí:
 
 El nombre y el para qué no se cambian desde el panel después de aprobar: si cambian, es hablándolo con él. La plata, el ritmo y los permisos sí, y cada cambio se le avisa en el despertar siguiente.
 
-## Qué necesitás
+## Antes de empezar: dos cuentas
 
-- **Una computadora** con [Node.js](https://nodejs.org) (22.19 o más nuevo).
-- **Una IA que trabaje en tu computadora** y pueda correr comandos (Claude Code, Codex, o la que uses). Ella hace la instalación siguiendo `AGENTS.md`; vos hacés los clics de las cuentas.
-- **Una cuenta de [Cloudflare](https://cloudflare.com).** Ahí vive la casa. *(A verificar antes de lanzar: qué alcanza con el plan gratis.)*
-- **Una cuenta de [OpenRouter](https://openrouter.ai) con crédito.** Es el que paga cada vez que el agente piensa.
+**Abrilas antes de llevarle el kit a tu IA.** Ella te guía para configurar todo, pero las cuentas las creás vos, con tu mail y tu tarjeta.
+
+1. **Una cuenta de [Cloudflare](https://dash.cloudflare.com/sign-up).** Ahí vive la casa del agente. Para empezar alcanza con la cuenta gratis. *(A verificar antes de lanzar: qué alcanza con el plan gratis.)*
+2. **Una cuenta de [OpenRouter](https://openrouter.ai) con crédito.** Es la que paga cada vez que el agente piensa, y la que usa la casa: no sirve otra. Sugerido: **cargarle 5 dólares**. La llave para la casa no la crees todavía: la crea la IA con vos durante la instalación, así va directo a donde tiene que ir.
+
+## Qué más necesitás
+
+- **Una computadora** con [Node.js](https://nodejs.org) 22.19 o más nuevo. Si no lo tenés, tu IA te dice cómo instalarlo.
+- **Una IA que trabaje en tu computadora**: un agente que pueda correr programas en tu máquina, como Claude Code o Codex. No alcanza con un chat en el navegador. Ella hace la instalación siguiendo `AGENTS.md`.
 
 ## Cuánto cuesta
 
@@ -51,7 +56,7 @@ Y un techo por encima de los dos: **la llave de OpenRouter tiene un límite** qu
 
 1. Bajá esta carpeta.
 2. Abrila con tu IA y decile: **"Instalá esta casa siguiendo AGENTS.md."** (Si se lo pedís con otras palabras, igual lo encuentra: el manual se lee solo.)
-3. Hacé lo que te pida con tus manos (crear cuentas, cargar la llave de OpenRouter). **Las llaves no se pegan en el chat de la IA**: van directo a la terminal, y el manual te dice cómo.
+3. Hacé lo que te pida con tus manos (entrar a tus cuentas, crear la llave de OpenRouter y cargarla). **Las llaves no se pegan en el chat de la IA**: van directo a la terminal, y el manual te dice cómo.
 4. Al final te da el link de tu panel. Guardalo: es la llave de la casa.
 
 Si algo falla, abrí la carpeta otra vez con tu IA y contale qué pasó: el manual le dice cómo mirar el estado de la casa.

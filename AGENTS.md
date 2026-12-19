@@ -8,7 +8,8 @@ Si la persona abrió esta carpeta con vos, **tu tarea es una sola: instalar la c
 
 - **No le resumas el kit ni le cuentes los pasos de después.** Andá al paso 1 y avanzá de a uno.
 - **No le preguntes nada sobre el agente**: ni cómo se va a llamar, ni para qué lo quiere, ni qué le gustaría que haga. **No le sugieras ni le des ejemplos.** Todo eso lo elige ella sola, en su panel, al final de la instalación, y lo que vos le digas antes queda en el agente. Si te pregunta por eso, decile que se elige en el panel y seguí con el paso en que estás.
-- **En construcción:** el kit todavía no se puede usar, porque la primera conversación del agente no está terminada. Si la persona no te dijo que lo está probando a propósito, avisale eso en una línea y preguntale si sigue. Si dice que sí, empezá por el paso 1.
+- **En construcción:** el kit todavía no se puede usar, porque la primera conversación del agente no está terminada. Si la persona no te dijo que lo está probando a propósito, avisale eso en una línea y preguntale si sigue. Si dice que sí, seguí.
+- **Las dos cuentas, antes del paso 1.** Preguntale si ya tiene **una cuenta de Cloudflare** y **una cuenta de OpenRouter con crédito** (el README se las pide antes de traerte el kit). Si le falta alguna, decile cuál y dónde se crea, y esperá a que vuelva con las dos: no arranques la instalación a medias. Las cuentas las crea ella; vos la guiás en todo lo demás.
 
 Vas a instalar, en la cuenta de Cloudflare de la persona que te lo pidió, una casa para un agente que vive solo. **No conocés esta casa y no hay nadie a quien preguntarle por ella**: todo lo que necesitás está acá. Al final, la persona recibe el link de su panel; desde ahí hace todo lo demás (el nombre, el inicio, la primera conversación). **Vos no configurás al agente ni hablás con él.**
 
@@ -29,9 +30,9 @@ Vas a instalar, en la cuenta de Cloudflare de la persona que te lo pidió, una c
 
 ## Los pasos
 
-### 1. Cloudflare — *la persona*
+### 1. Cloudflare — *la persona y vos*
 
-Que cree una cuenta en cloudflare.com si no tiene. Después, vos corrés:
+**La cuenta la tiene que tener de antes**: el README se lo pide antes de traerte el kit. Si no la tiene, pará acá y decile que la cree en https://dash.cloudflare.com/sign-up (gratis, con su mail), y que vuelva cuando pueda entrar. **Vos no creás cuentas.** Cuando la tenga, vos corrés:
 
 ```
 npx wrangler login
@@ -75,13 +76,13 @@ Crea dos llaves al azar en una carpeta **fuera de esta**, `.casas/<el nombre>/` 
 
 Si `secret put` dice que el worker no existe y ofrece crearlo, aceptá.
 
-### 5. OpenRouter — *la persona*
+### 5. OpenRouter — *la persona, con tu guía*
 
-Que haga esto en openrouter.ai, con sus manos:
+**La cuenta con crédito la tiene que tener de antes** (el README sugiere cargar 5 dólares). Si no la tiene, pará acá: que la cree en openrouter.ai y cargue crédito, y que vuelva. **Vos no creás cuentas ni cargás crédito.** Con la cuenta lista, guiala para que haga esto con sus manos:
 
-1. Crear cuenta y **cargar crédito**.
+1. Entrar a openrouter.ai con su cuenta.
 2. En *Keys*, crear una llave nueva **con límite de gasto** (sugerido: 5 dólares). Ese límite es el techo de todo: si se toca, el agente no piensa hasta que lo suba.
-3. Copiar la llave.
+3. Copiar la llave, sin pegarla en ningún chat.
 
 Después, **que ella misma corra en su terminal**, en esta carpeta:
 
