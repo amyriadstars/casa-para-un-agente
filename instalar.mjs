@@ -81,7 +81,7 @@ if (cmd === "llaves") {
     const j = r && r.ok ? await r.json().catch(() => ({})) : null;
     if (!j) { console.log(`MAL  OpenRouter no la reconoce (${r ? r.status : "sin conexión"}). Fijate de haberla copiado entera y volvé a correr el comando.`); process.exit(1); }
     const d = j.data || {};
-    console.log(`     OpenRouter la reconoce${d.label ? ` ("${d.label}")` : ""}. Límite: ${d.limit == null ? "SIN LÍMITE (conviene ponerle uno en la página de llaves)" : d.limit + " dólares"}.`);
+    console.log(`     OpenRouter la reconoce${d.label && !/^sk-/.test(d.label) ? ` ("${d.label}")` : ""}. Límite: ${d.limit == null ? "SIN LÍMITE (conviene ponerle uno en la página de llaves)" : d.limit + " dólares"}.`);
   } else {
     const r = await fetch(`https://api.telegram.org/bot${llave}/getMe`).then((x) => x.json()).catch(() => ({}));
     if (!r.ok) { console.log("MAL  Telegram no la reconoce. Fijate de haberla copiado entera (tiene dos puntos en el medio) y volvé a correr el comando."); process.exit(1); }
@@ -106,7 +106,7 @@ if (cmd === "llaves") {
   chequeo(r3.ok, "el admin con llave contesta");
   chequeo(reloj === "apagado", `el reloj está apagado (dice: ${reloj})`);
   const r4 = await fetch(base + "/admin/openrouter", { headers: { authorization: "Bearer " + llave } }).then((x) => x.json()).catch(() => ({}));
-  chequeo(!!r4.ok, r4.ok ? `la llave de OpenRouter anda${r4.etiqueta ? ` ("${r4.etiqueta}")` : ""}, límite: ${r4.limite == null ? "SIN LÍMITE (que la persona le ponga uno)" : r4.limite + " dólares"}` : `la llave de OpenRouter: ${r4.error || "no se pudo mirar"}`);
+  chequeo(!!r4.ok, r4.ok ? `la llave de OpenRouter anda${r4.etiqueta && !/^sk-/.test(r4.etiqueta) ? ` ("${r4.etiqueta}")` : ""}, límite: ${r4.limite == null ? "SIN LÍMITE (que la persona le ponga uno)" : r4.limite + " dólares"}` : `la llave de OpenRouter: ${r4.error || "no se pudo mirar"}`);
   console.log(bien ? "\nTodo bien." : "\nAlgo salió mal. Pará y anotalo en NOTAS-DE-INSTALACION.md.");
   process.exit(bien ? 0 : 1);
 } else if (cmd === "telegram-estado") {
