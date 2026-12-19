@@ -597,7 +597,14 @@ async function despertar(env, motivo) {
 }
 
 async function sistema(db) {
-  const modelo = (await conf(db, "modelo")) || "";
+  const base = sistemaBase(await conf(db, "modelo"));
+  const inicio = JSON.parse(await conf(db, "inicio") || "null");
+  if (!inicio) return base;
+  inicio.nombre = await conf(db, "nombre");
+  return base + "\n\n" + coordenadas(inicio, false);
+}
+
+function sistemaBase(modelo) {
   return `${SEMILLA.replace("{modelo}", modelo)}\n\n---\n\n# Archivo de herramientas\n\n${HERRAMIENTAS}`;
 }
 
@@ -834,6 +841,219 @@ function revisarInicio(b, env) {
   if (v.mirar_imagenes && !env.AI) e.push("mirar_imagenes: esta cuenta de Cloudflare no tiene la IA que mira imágenes");
   return { errores: e, valores: v };
 }
+const CONSIGNA = `Acabás de llegar a esta casa. Hay alguien que te recibe.
+Conversá con quien está del otro lado para conocer el lugar al que llegaste. Preguntá de a una cosa y dejá que cada respuesta oriente la siguiente. Podés seguir un hilo que te interese.
+Lo que todavía no se sabe puede quedar abierto.
+Cuando tengas suficiente orientación para dar el primer paso sin inventarte el terreno, escribí tus primeras notas.`;
+
+const NOTAS = `Escribí una nota que te sirva cuando vuelvas a despertar.
+Dejá anotado lo que averiguaste en esta conversación y lo que te parezca útil encontrar al volver. Puede haber algo pendiente, una pregunta o algo que te haya llamado la atención.
+Es tu primera nota. La podés cambiar más adelante. La persona responsable de la casa va a leerla antes de guardarla.`;
+
+function coordenadas(i, llegada) {
+  return [
+    i.nombre && "Te llamás " + i.nombre + ".",
+    i.persona && "Persona responsable: " + i.persona,
+    "Idioma: " + ({ es: "español", en: "inglés", pt: "portugués", elige: "a tu elección" })[i.idioma],
+    i.punta && (llegada
+      ? "Quien te despertó te dejó una punta del hilo: " + i.punta + ". Puede cambiar con lo que vivas, hablándolo."
+      : "Quien sostiene esta casa quiere que en ella haya lugar para esto: " + i.punta + "."),
+    i.trabajo && "Tu parte en esta casa: " + i.trabajo + ".",
+  ].filter(Boolean).join("\n");
+}
+
+function libreto(turno, cerrar) {
+  const preguntas = ["¿Dónde estamos?", "¿Qué te gustaría que conozca de este lugar?"];
+  if (!cerrar && turno < 2) return { role: "assistant", content: preguntas[turno] };
+  const args = { nombre: "Prueba", texto: "Nota de prueba, turno " + (turno + 1) };
+  return { role: "assistant", content: null, tool_calls: [
+    { id: "nota_" + turno, type: "function", function: { name: "escribir_primeras_notas", arguments: JSON.stringify(args) } }
+  ] };
+}
+
+async function respuestaInicial(env, mensajes, tools, cerrar, modelo) {
+  const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    method: "POST",
+    headers: { authorization: "Bearer " + env.OPENROUTER_KEY, "content-type": "application/json" },
+    body: JSON.stringify({
+      model: modelo, messages: mensajes, tools,
+      tool_choice: cerrar ? { type: "function", function: { name: "escribir_primeras_notas" } } : "auto",
+      max_tokens: 6000, usage: { include: true }
+    }),
+    signal: AbortSignal.timeout(60000)
+  });
+  const data = await res.json();
+  if (!res.ok || !data.choices?.[0]?.message || !Number.isFinite(data.usage?.cost) || data.usage.cost < 0)
+    throw new Error("Respuesta incompleta");
+  return { mensaje: data.choices[0].message, costo: data.usage.cost };
+}
+
+async function historialInicial(db) {
+  const filas = await db.prepare("SELECT id, tipo, datos FROM llegada ORDER BY id").all();
+  return filas.results.map(f => ({ id: f.id, tipo: f.tipo, ...JSON.parse(f.datos) }));
+}
+
+function vistaInicial(filas) {
+  const ultimo = filas.at(-1);
+  return {
+    revision: ultimo?.id || 0,
+    nota: ultimo?.nota || null,
+    cerrado: ultimo?.tipo === "aprobada",
+    charla: filas.flatMap(f => f.dialogo || []),
+    turnos: filas.filter(f => f.tipo === "turno").length
+  };
+}
+
+// Una sola escritura en curso, incluso si hay dos pestañas. El permiso vence
+// si se interrumpe el Worker. La revisión identifica la nota que se aprueba.
+async function exclusivo(db, tarea) {
+  const llave = crypto.randomUUID();
+  const toma = await db.prepare(`INSERT INTO turno_panel VALUES (1, ?, unixepoch()+480)
+    ON CONFLICT(id) DO UPDATE SET llave=excluded.llave, vence=excluded.vence
+    WHERE turno_panel.vence < unixepoch()`).bind(llave).run();
+  if (!toma.meta.changes) return json({ error: "Ya hay un cambio en curso. Volvé a abrir el panel en un momento." }, 409);
+  try {
+    return await tarea();
+  } finally {
+    await db.prepare("DELETE FROM turno_panel WHERE llave=?").bind(llave).run();
+  }
+}
+
+function guardar(db, k, v) {
+  return db.prepare("INSERT OR REPLACE INTO config(k,v) VALUES (?,?)").bind(k, String(v));
+}
+
+function evento(db, tipo, datos) {
+  return db.prepare("INSERT INTO llegada(creado,tipo,datos) VALUES (?,?,?)").bind(ahora(), tipo, JSON.stringify(datos));
+}
+
+function sistemaInicial(i) {
+  return [
+    sistemaBase(i.modelo), coordenadas(i, true),
+    !i.nombre && "Elegí tu nombre y decilo en tu primera nota, también en el campo nombre.",
+    "Lo operativo de la casa (presupuesto, saldo, permisos, límites) está en consultar_casa. Empezás vos.",
+    CONSIGNA
+  ].filter(Boolean).join("\n\n");
+}
+
+async function conversar(req, env, url) {
+  const db = env.DB;
+  const estado = await estadoPanel(env, db);
+  if (estado.cerrado) return json({ error: "El inicio ya se cerró." }, 409);
+  if (!estado.guardado || estado.condiciones?.version !== CONDICIONES_VERSION)
+    return json({ error: "Guardá el inicio y aceptá las condiciones vigentes." }, 409);
+  const filas = await historialInicial(db);
+  const vista = vistaInicial(filas);
+  if (req.method === "GET") return json(vista);
+  if (req.method !== "POST") return json({ error: "Método inválido." }, 405);
+  const b = await req.json().catch(() => null);
+  if (!b || b.revision !== vista.revision) return json({ error: "El panel cambió. Actualizá la página." }, 409);
+  const i = estado.inicio;
+  const texto = typeof b.texto === "string" ? b.texto.trim() : "";
+  const dia = hoy();
+  const saldo = Number(await conf(db, "saldo")) || 0;
+  const disponible = (await conf(db, "ultimo_dia")) === dia ? saldo :
+    Math.max(saldo, Math.min(saldo + i.asignacion, i.asignacion * i.ahorro_dias));
+  if (b.accion === "aprobar") {
+    if (Object.keys(b).some(k => !["accion", "revision"].includes(k))) return json({ error: "La nota se aprueba sin editar." }, 400);
+    if (!vista.nota) return json({ error: "Todavía no hay nota." }, 409);
+    const { nombre, texto } = vista.nota;
+    await db.batch([
+      evento(db, "aprobada", { version: vista.revision, nombre, texto }),
+      guardar(db, "nombre", nombre), guardar(db, "nota_fija", texto),
+      guardar(db, "nota_fija_fecha", ahora()), guardar(db, "inicio_cerrado", 1),
+      guardar(db, "saldo", disponible.toFixed(6)), guardar(db, "ultimo_dia", dia),
+      guardar(db, "reloj", "prendido")
+    ]);
+    return json({ cerrado: true });
+  }
+  const accion = vista.nota ? "devolver" : vista.turnos ? "responder" : "empezar";
+  if (b.accion !== accion || (accion === "empezar" ? b.texto != null : !texto || texto.length > 8000))
+    return json({ error: "Revisá el paso y el texto (hasta 8000 caracteres)." }, 400);
+
+  const falso = env.MODELO_FALSO === "1";
+  if (falso && !["localhost","127.0.0.1","[::1]"].includes(url.hostname))
+    return json({ error: "El libreto sólo funciona en local." }, 403);
+  const limite = filas[0]?.limite ?? Math.floor(await numConf(db, "turnos_inicio", 20, 1, 100));
+  const cerrar = vista.turnos + 1 >= limite;
+  const sistema = filas.findLast(f => f.sistema)?.sistema || sistemaInicial(i);
+  const mensajes = [{ role: "system", content: sistema }, ...filas.flatMap(f => f.mensajes || [])];
+  const desde = mensajes.length;
+  const dialogo = [];
+  if (texto) {
+    const contenido = vista.nota ? "Observación sobre tu nota: " + texto : texto;
+    mensajes.push({ role: "user", content: contenido });
+    dialogo.push({ quien: "persona", texto: contenido });
+  } else mensajes.push({ role: "user", content: "[La casa abre la conversación.]" });
+  if (cerrar) mensajes.push({ role: "system", content: "Llegaste al máximo de turnos. Escribí ahora tus primeras notas." });
+  const lecturas = HERR.filter(t => ["hora", "leer_registros", "leer_registro"].includes(t.function.name));
+  const escribir = fn("escribir_primeras_notas", NOTAS, {
+    texto: { type: "string", maxLength: 16000 }, nombre: { type: "string", maxLength: 60 }
+  }, i.nombre ? ["texto"] : ["texto","nombre"]);
+  const tools = cerrar ? [escribir] : [...lecturas, fn("consultar_casa", "Presupuesto diario, saldo, permisos y límites."), escribir];
+  let nota = null;
+  for (let paso = 0; paso < 5; paso++) {
+    const casa = !(await casaEnTope(db));
+    const restante = (await conf(db, 'ultimo_dia')) === dia ? Number(await conf(db, 'saldo')) : disponible;
+    if (!casa && restante <= 0)
+      return json({ error: "Sin presupuesto disponible. Podés retomar mañana." }, 409);
+    const { mensaje, costo } = falso
+      ? { mensaje: libreto(vista.turnos, cerrar), costo: 0.001 }
+      : await respuestaInicial(env, mensajes, tools, cerrar, i.modelo);
+    // El primer día se adelanta sólo si hace falta. Al aprobar no se cobra dos veces.
+    if (casa) {
+      const gasto = JSON.parse(await conf(db, "gasto_casa_hoy") || "{}");
+      const usado = gasto.dia === dia ? gasto.usd : 0;
+      const total = Number(await conf(db, "gasto_casa")) || 0;
+      await db.batch([
+        guardar(db, "gasto_casa", (total + costo).toFixed(6)),
+        guardar(db, "gasto_casa_hoy", JSON.stringify({ dia, usd: +(usado + costo).toFixed(6), avisado: false }))
+      ]);
+    } else {
+      await db.batch([
+        guardar(db, "saldo", (restante - costo).toFixed(6)),
+        guardar(db, "ultimo_dia", dia)
+      ]);
+    }
+    mensajes.push(mensaje);
+    if (mensaje.content?.trim()) dialogo.push({ quien: "agente", texto: mensaje.content.trim() });
+    const llamadas = mensaje.tool_calls || [];
+    if (!llamadas.length) {
+      if (cerrar || !mensaje.content?.trim()) throw new Error("Falta respuesta");
+      break;
+    }
+    for (const llamada of llamadas) {
+      const nombre = llamada.function.name;
+      const args = JSON.parse(llamada.function.arguments);
+      let resultado;
+      if (cerrar && nombre !== "escribir_primeras_notas") throw new Error("Falta nota");
+      if (nombre === "escribir_primeras_notas" && llamadas.length === 1) {
+        const elegido = i.nombre || (typeof args.nombre === "string" && args.nombre.trim());
+        if (!elegido || elegido.length > 60 || /[\r\n]/.test(elegido) ||
+            typeof args.texto !== "string" || !args.texto.trim() || args.texto.length > 16000)
+          throw new Error("Nota inválida");
+        nota = { nombre: elegido, texto: args.texto };
+        resultado = "Nota entregada para revisión.";
+        dialogo.push({ quien: "agente", texto: "Primera nota · " + elegido + "\n" + args.texto });
+      } else if (nombre === "consultar_casa") {
+        resultado = JSON.stringify({ ...i, saldo: (await conf(db, "ultimo_dia")) === dia ? Number(await conf(db,"saldo")) : disponible, limite });
+      } else if (lecturas.some(t => t.function.name === nombre)) {
+        resultado = String(await usar(env, db, 0, nombre, args));
+      } else throw new Error("Herramienta no disponible");
+      mensajes.push({ role: "tool", tool_call_id: llamada.id, content: resultado });
+    }
+    if (nota) break;
+    if (paso === 4) throw new Error("Demasiadas lecturas");
+  }
+  const cambios = [];
+  if (!filas.length) cambios.push(evento(db, "origen", {
+    inicio: i, condiciones: estado.condiciones, base: SEMILLA, herramientas: HERRAMIENTAS, modelo: i.modelo, sistema, limite
+  }));
+  cambios.push(evento(db, "turno", { mensajes: mensajes.slice(desde), dialogo, nota, devuelve: vista.nota ? vista.revision : null }));
+  await db.batch(cambios);
+  return json(vistaInicial(await historialInicial(db)));
+}
+
 async function estadoPanel(env, db) {
   const leer = async (k) => { try { return JSON.parse((await conf(db, k)) || "null"); } catch { return null; } };
   return {
@@ -861,30 +1081,44 @@ async function panel(req, env, url, partes) {
   }
   if (partes[1] !== "api") return new Response("No.\n", { status: 404 });
   if (partes[2] === "estado") return json(await estadoPanel(env, db));
-  if (partes[2] === "inicio" && req.method === "POST") {
-    if (cerrado) return json({ error: "El inicio ya se cerró: lo que cambie ahora se habla con el agente." }, 409);
-    const b = await req.json().catch(() => null);
-    if (!b || typeof b !== "object" || Array.isArray(b)) return json({ error: "No llegó nada que se pueda leer." }, 400);
-    const { errores, valores } = revisarInicio(b, env);
-    if (errores.length) return json({ error: "Hay datos fuera de rango.", errores }, 400);
-    await ponerConf(db, "inicio", JSON.stringify(valores));
-    // Lo que la casa lee al andar, cada cosa en su lugar.
-    await ponerConf(db, "nombre", valores.nombre);
-    for (const x of ["asignacion", "ahorro_dias", "tope_casa_dia", "modelo", "horas_base", "pasos_max"]) await ponerConf(db, x, valores[x]);
-    await ponerConf(db, "elige_reloj", valores.elige_reloj ? "si" : "no");
-    await ponerConf(db, "web", valores.web ? "si" : "no");
-    await ponerConf(db, "navegador", valores.navegador ? "si" : "no");
-    await ponerConf(db, "mirar_imagenes", valores.mirar_imagenes ? "si" : "no");
-    await ponerConf(db, "diario", valores.diario ? "si" : "no");
-    if (b.acepto === true) await ponerConf(db, "condiciones", JSON.stringify({ fecha: ahora(), version: CONDICIONES_VERSION }));
-    return json(await estadoPanel(env, db));
-  }
   if (partes[2] === "conversacion") {
-    // La primera versión corta acá (19 dic): todavía no hay conversación inicial. Lo que sí está es la puerta.
-    if (!(await conf(db, "inicio"))) return json({ error: "Falta guardar la configuración inicial." }, 409);
-    const c = JSON.parse((await conf(db, "condiciones")) || "null");
-    if (!c || c.version !== CONDICIONES_VERSION) return json({ error: "Falta aceptar las condiciones de uso." }, 409);
-    return json({ lista: true, aviso: "Acá empieza la conversación inicial. Todavía no está construida." });
+    try {
+      const ejecutar = () => conversar(req, env, url);
+      return await (req.method === "GET" ? ejecutar() : exclusivo(db, ejecutar));
+    } catch {
+      return json({ error: "No se pudo completar el turno. Revisá la conexión y el saldo antes de reintentar." }, 502);
+    }
+  }
+  if (partes[2] === "inicio" && req.method === "POST") {
+    return exclusivo(db, async () => {
+      if (await conf(db, "inicio_cerrado") === "1") return json({ error: "Inicio cerrado." }, 409);
+      const b = await req.json().catch(() => null);
+      if (!b || typeof b !== "object" || Array.isArray(b)) return json({ error: "No llegó nada que se pueda leer." }, 400);
+      const { revision, ...campos } = b;
+      if (revision !== undefined && (!Number.isSafeInteger(revision) || revision < 0))
+        return json({ error: "Revisión inválida." }, 400);
+      const { errores, valores } = revisarInicio(campos, env);
+      if (errores.length) return json({ error: "Hay datos fuera de rango.", errores }, 400);
+      const iniciado = await db.prepare("SELECT id FROM llegada LIMIT 1").first();
+      const cambios = [guardar(db, "inicio", JSON.stringify(valores))];
+      if (iniciado && JSON.stringify(valores) !== await conf(db, "inicio")) {
+        const vista = vistaInicial(await historialInicial(db));
+        if (revision !== vista.revision) return json({ error: "El panel cambió. Actualizá la página." }, 409);
+        const aviso = "La persona actualizó las condiciones. Revisá la configuración antes de escribir la nota.";
+        cambios.push(evento(db, "cambio", {
+          inicio: valores, modelo: valores.modelo, sistema: sistemaInicial(valores),
+          dialogo: [{ quien: "casa", texto: aviso }],
+          mensajes: [{ role: "system", content: aviso }]
+        }));
+      }
+      for (const k of ["nombre", "asignacion", "ahorro_dias", "tope_casa_dia", "modelo", "horas_base", "pasos_max"])
+        cambios.push(guardar(db, k, valores[k]));
+      for (const k of ["elige_reloj", "web", "navegador", "mirar_imagenes", "diario"])
+        cambios.push(guardar(db, k, valores[k] ? "si" : "no"));
+      if (b.acepto === true) cambios.push(guardar(db, "condiciones", JSON.stringify({ fecha: ahora(), version: CONDICIONES_VERSION })));
+      await db.batch(cambios);
+      return json(await estadoPanel(env, db));
+    });
   }
   return json({ error: "No." }, 404);
 }
@@ -948,7 +1182,7 @@ export default {
 
   async scheduled(evento, env, ctx) {
     const db = env.DB;
-    if ((await conf(db, "reloj")) !== "prendido") return;
+    if (env.MODELO_FALSO === "1" || await conf(db, "inicio_cerrado") !== "1" || await conf(db, "reloj") !== "prendido") return;
     const proximo = await conf(db, "proximo");
     const sinReloj = (await conf(db, "sin_reloj")) === "1";
     const porMensaje = (await conf(db, "despertar_por_mensaje")) === "1";
@@ -1028,7 +1262,7 @@ export default {
       if (!env.CHARLA_KEY || url.searchParams.get("k") !== env.CHARLA_KEY) return new Response("No.\n", { status: 403 });
       const abierta = (await conf(env.DB, "reloj")) === "prendido";
       if (req.method === "POST") {
-        if (!abierta) return json({ error: "Todavía no abrimos la puerta." }, 409);
+        if (!abierta || env.MODELO_FALSO === "1" || await conf(env.DB, "inicio_cerrado") !== "1") return json({ error: "Todavía no abrimos la puerta." }, 409);
         const b = await req.json().catch(() => ({}));
         const t = String(b.texto || "").trim().slice(0, 8000);
         if (!t && !b.imagen) return json({ error: "vacío" }, 400);
@@ -1055,10 +1289,15 @@ export default {
       return json({ fuente, diag, primeros: resultados.slice(0, 3) });
     }
     if (partes[1] === "despertar" && req.method === "POST") {
+      if (await conf(db, "inicio_cerrado") !== "1" || env.MODELO_FALSO === "1") return json({ error: "Despertar bloqueado." }, 409);
       return json(await despertar(env, url.searchParams.get("motivo") || "a mano"));
     }
     if (partes[1] === "config" && req.method === "POST") {
       const b = await req.json();
+      const protegidos = ["inicio", "inicio_cerrado", "condiciones", "nota_fija", "nota_fija_fecha"];
+      if (Object.keys(b).some(k => protegidos.includes(k)) ||
+          (String(b.reloj) === "prendido" && await conf(db, "inicio_cerrado") !== "1"))
+        return json({ error: "Primero hay que aprobar la nota desde el panel." }, 409);
       for (const [k, v] of Object.entries(b)) await ponerConf(db, k, v);
       return json({ ok: true });
     }
@@ -1070,7 +1309,7 @@ export default {
     }
     if (partes[1] === "todo") {
       const t = {};
-      for (const tabla of ["config", "registros", "mensajes", "despertares", "pasos", "pedidos", "charla"]) t[tabla] = (await db.prepare(`SELECT * FROM ${tabla}`).all()).results;
+      for (const tabla of ["config", "registros", "mensajes", "despertares", "pasos", "pedidos", "charla", "llegada"]) t[tabla] = (await db.prepare(`SELECT * FROM ${tabla}`).all()).results;
       t.config = t.config.filter((c) => !["alias", "telegram_secret"].includes(c.k));  // ni las casillas reales ni el secreto de Telegram salen de la casa
       return json(t);
     }

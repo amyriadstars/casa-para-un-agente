@@ -59,3 +59,17 @@ CREATE TABLE IF NOT EXISTS imagenes (id TEXT PRIMARY KEY, creado TEXT NOT NULL, 
 -- Versiones anteriores de la nota. Se guarda la vieja cada vez que la reemplaza.
 CREATE TABLE IF NOT EXISTS notas_viejas (id INTEGER PRIMARY KEY AUTOINCREMENT, creado TEXT, hasta TEXT NOT NULL, texto TEXT NOT NULL);
 -- Lo que le llegó al despertar (el mensaje del reloj).
+
+-- El origen y los turnos quedan en orden, incluidas las notas devueltas.
+CREATE TABLE IF NOT EXISTS llegada (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  creado TEXT NOT NULL,
+  tipo TEXT NOT NULL,
+  datos TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS turno_panel (
+  id INTEGER PRIMARY KEY CHECK(id=1),
+  llave TEXT NOT NULL,
+  vence INTEGER NOT NULL
+);
+INSERT OR IGNORE INTO config VALUES ('turnos_inicio', '20');

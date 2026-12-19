@@ -20,7 +20,7 @@
 <section id="config" class="activo">
   <div class="caja">
     <h2>Datos básicos</h2>
-    <p class="ayuda">Esto es la orientación y las condiciones de inicio, no una descripción de cómo querés que sea. Lo podés cambiar hasta que apruebes su primera nota. <b>Después, su nombre lo cambia sólo el agente, y el propósito inicial sólo con las dos llaves</b>: lo propone el agente y lo confirmás vos.</p>
+    <p class="ayuda">Esto es la orientación y las condiciones de inicio, no una descripción de cómo querés que sea. Podés cambiarlo hasta aprobar. Si cambiás algo después de recibir la nota, el agente tendrá que revisarla. <b>Después, su nombre lo cambia sólo el agente, y el propósito inicial sólo con las dos llaves</b>: lo propone el agente y lo confirmás vos.</p>
     <div class="fila">
       <div><label>Tu nombre <span class="op">(cómo te va a llamar)</span></label><input type="text" id="persona" maxlength="60" placeholder="Ana"></div>
       <div><label>Idioma para hablarte</label><select id="idioma"><option value="es">Castellano</option><option value="en">English</option><option value="pt">Português</option><option value="elige">El que elija</option></select></div>
@@ -102,13 +102,39 @@
   <div class="caja">
     <h2>Lo que elegiste</h2>
     <div id="resumen" class="pie" style="margin-top:0"></div>
-    <p class="pie"><button class="boton sec" onclick="ir('config')">← Cambiar algo</button></p>
+    <p class="pie"><button class="boton sec" id="cambiar" onclick="ir('config')">← Cambiar algo</button></p>
   </div>
   <div class="caja">
     <h2>Conversación inicial</h2>
-    <div class="fijo" id="puerta"></div>
+    <p id="puerta" role="status"></p>
+    <div class="chat" id="historia" aria-live="polite"></div>
+    <button class="boton" id="iniciar" hidden>Empezar la conversación</button>
+    <form id="respuesta" hidden>
+      <label for="texto">Tu respuesta</label>
+      <textarea id="texto" maxlength="8000" required></textarea>
+      <button class="boton">Enviar</button>
+    </form>
+    <button class="boton" id="verNota" hidden>Leer la primera nota</button>
   </div>
 </section>
+<section id="nota">
+  <div class="caja">
+    <h2 id="autor">Primera nota</h2>
+    <div class="fijo" id="borrador"></div>
+    <p>Al aprobar, se cierra para siempre este inicio. Quedan registrados el nombre, el propósito inicial y esta primera nota. El agente podrá revisar su nota fija más adelante.</p>
+    <button class="boton" id="aprobar" disabled>Aprobar y prender el reloj</button>
+    <p class="pie">Al aprobar, habilitás sus despertares automáticos dentro del presupuesto y los permisos que configuraste.</p>
+  </div>
+  <div class="caja">
+    <h2>Devolver con una observación</h2>
+    <form id="devolucion">
+      <label for="observacion">Señalá solamente errores de hecho, promesas que no hiciste o condiciones mal entendidas.</label>
+      <textarea id="observacion" maxlength="8000" required></textarea>
+      <button class="boton sec">Devolver y seguir conversando</button>
+    </form>
+  </div>
+</section>
+<p id="avisoTurno" role="alert"></p>
 </main>
 <script>
   const $ = (id) => document.getElementById(id);
@@ -124,10 +150,11 @@
     document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("activo", b.dataset.p === p));
     document.querySelectorAll("section").forEach((s) => s.classList.toggle("activo", s.id === p));
     window.scrollTo(0, 0);
+    if (p === "charla") $("historia").scrollTop = $("historia").scrollHeight;
   }
   document.querySelectorAll("nav button").forEach((b) => b.onclick = () => {
     if (b.dataset.p === "charla" && !(estado && estado.guardado && estado.condiciones)) { ir("config"); $("acepto").scrollIntoView({ block: "center" }); return; }
-    if (b.dataset.p === "charla") puerta();
+    if (b.dataset.p === "charla" && !vista) puerta();
     ir(b.dataset.p);
   });
   const eco = (id, sel) => { const f = () => document.querySelectorAll(sel).forEach((x) => x.textContent = $(id).value.trim() || "…"); $(id).addEventListener("input", f); f(); };
@@ -137,7 +164,7 @@
     $("p-mes").textContent = `${usd(a * 30)} del agente + ${usd(c * 30)} cubiertos aparte = ${usd((a + c) * 30)}`;
   }
   function datos() {
-    const d = {};
+    const d = { revision: vista?.revision || 0 };
     TEXTOS.forEach((k) => d[k] = $(k).value);
     NUMEROS.forEach((k) => d[k] = $(k).value === "" ? "" : Number($(k).value));
     MARCAS.forEach((k) => d[k] = $(k).checked);
@@ -182,16 +209,72 @@
     $("resumen").innerHTML = "";
     filas.forEach(([k, x]) => { const d = document.createElement("div"); const b = document.createElement("b"); b.textContent = k + ": "; d.append(b, x); $("resumen").append(d); });
   }
+  let vista = null;
+  let ocupado = false;
+  function mostrar(v) {
+    vista = v;
+    const iniciada = v.turnos > 0;
+    $("historia").replaceChildren();
+    for (const m of v.charla) {
+      const bloque = document.createElement("div");
+      bloque.className = m.quien === "persona" ? "msg hu" : "msg ag";
+      const quien = document.createElement("div");
+      quien.className = "quien";
+      quien.textContent = m.quien === "persona" ? "Vos" : m.quien === "casa" ? "Casa" : estado.inicio.nombre || "Agente";
+      bloque.append(quien, m.texto);
+      $("historia").append(bloque);
+    }
+    $("puerta").textContent = iniciada ? "" : "Empieza el agente. La charla usa primero lo que cubre la casa y después el presupuesto del agente. Al empezar se guardan los datos de inicio.";
+    document.querySelector('[data-p="nota"]').disabled = !v.nota;
+    $("iniciar").hidden = iniciada;
+    $("respuesta").hidden = !iniciada || !!v.nota;
+    $("verNota").hidden = !v.nota;
+    $("aprobar").disabled = !v.nota;
+    $("borrador").textContent = v.nota?.texto || "";
+    $("autor").textContent = "Primera nota · " + (v.nota?.nombre || "");
+  }
   async function puerta() {
     resumen();
     const r = await api("conversacion");
-    $("puerta").innerHTML = "";
-    const b = document.createElement("b"); b.textContent = r.ok ? "Lista para empezar" : "Todavía no";
-    $("puerta").append(b, r.ok ? r.j.aviso : r.j.error);
+    if (r.ok) mostrar(r.j);
+    else $("puerta").textContent = r.j.error || "No se pudo recuperar la conversación.";
   }
+  async function turno(accion, campo) {
+    if (ocupado || !vista) return;
+    ocupado = true;
+    $("avisoTurno").textContent = accion === "aprobar" ? "Abriendo la casa…" : "Esperando la respuesta…";
+    const botones = [...document.querySelectorAll("button:not(:disabled), textarea:not(:disabled)")];
+    botones.forEach(b => b.disabled = true);
+    try {
+      const r = await api("conversacion", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ accion, revision: vista.revision, texto: campo ? $(campo).value : undefined })
+      });
+      if (!r.ok) throw new Error(r.j.error || "No se pudo guardar el turno.");
+      if (r.j.cerrado) { location.replace("/ventana?k=" + encodeURIComponent(K)); return; }
+      if (campo) $(campo).value = "";
+      $("avisoTurno").textContent = "";
+      vista = r.j;
+      ir(vista.nota ? "nota" : "charla");
+    } catch (error) {
+      $("avisoTurno").textContent = error.message;
+    } finally {
+      ocupado = false;
+      botones.forEach(b => b.disabled = false);
+      mostrar(vista);
+      $("historia").scrollTop = $("historia").scrollHeight;
+    }
+  }
+  $("iniciar").onclick = () => turno("empezar");
+  $("verNota").onclick = () => ir("nota");
+  $("aprobar").onclick = () => turno("aprobar");
+  $("respuesta").onsubmit = e => { e.preventDefault(); turno("responder", "texto"); };
+  $("devolucion").onsubmit = e => { e.preventDefault(); turno("devolver", "observacion"); };
   $("empezar").onclick = async () => {
     $("empezar").disabled = true;
-    const r = await api("inicio", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(datos()) });
+    const r = await api("inicio", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(datos())
+    }).catch(() => ({ ok: false, j: { error: "No se pudo confirmar el guardado. Recargá la página." } }));
     $("empezar").disabled = false;
     if (!r.ok) {
       $("errores").style.display = "";
@@ -204,7 +287,11 @@
     await puerta();
     ir("charla");
   };
-  api("estado").then((r) => { if (r.ok) llenar(r.j); else document.body.textContent = "No se pudo leer la casa."; });
+  api("estado").then((r) => { if (!r.ok) { document.body.textContent = "No se pudo leer la casa."; return; }
+    llenar(r.j);
+    if (r.j.guardado && r.j.condiciones?.version === r.j.condiciones_version) {
+      puerta().then(() => { if (vista?.turnos) ir(vista.nota ? "nota" : "charla"); });
+    } });
 </script>
 </body>
 </html>
