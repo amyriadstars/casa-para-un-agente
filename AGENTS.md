@@ -83,7 +83,7 @@ Si `secret put` dice que el worker no existe y ofrece crearlo, aceptá.
 
 1. Entrar a openrouter.ai con su cuenta.
 2. En *Keys*, crear una llave nueva **con límite de gasto** (sugerido: 5 dólares). Ese límite es el techo de todo: si se toca, el agente no piensa hasta que lo suba.
-3. Copiar la llave, sin pegarla en ningún chat.
+3. Copiarla con el botón de copiar de OpenRouter, **y no pegarla en ningún lado**: el comando de abajo la lee sola del portapapeles.
 
 Después, **que ella misma corra en su terminal** (no en la tuya: ahí no puede escribir), parada en esta carpeta:
 
@@ -91,7 +91,7 @@ Después, **que ella misma corra en su terminal** (no en la tuya: ahí no puede 
 node instalar.mjs openrouter <el nombre>
 ```
 
-Le pide la llave sin mostrarla, le dice cuántos caracteres recibió, **la prueba contra OpenRouter** (si la reconoce y qué límite tiene) y recién ahí la guarda en la casa. Tiene que terminar en `OK`. **Vos no la ves ni la pedís.**
+Lee la llave del portapapeles sin mostrarla (si no encuentra nada copiado, se la pide sin mostrarla), dice cuántos caracteres leyó, **la prueba contra OpenRouter** (si la reconoce y qué límite tiene) y recién ahí la guarda en la casa. Tiene que terminar en `OK`. **Vos no la ves ni la pedís.**
 
 - Dale el comando entero, con la línea para pararse en la carpeta antes (en Windows: `Set-Location -LiteralPath '<la ruta de esta carpeta>'`).
 - **No le des `npx wrangler secret put` para que lo corra ella:** en Windows, PowerShell suele bloquear `npx` (*"la ejecución de scripts está deshabilitada"*), y aunque ande, muestra un solo asterisco y no dice si llegó la llave. `node` no tiene ese bloqueo.
@@ -116,7 +116,7 @@ Tiene que dar cinco `OK`: la casa contesta, el admin sin llave dice que no, el a
 Sin esto, **el agente no tiene manera de hacerle llegar un mensaje a la persona**: lo que le escriba queda en el panel, y ella lo ve recién cuando lo abre. Explicáselo así y preguntale si lo quiere. Si no tiene Telegram o no lo quiere, salteá este paso: se puede hacer después.
 
 1. *La persona*, en Telegram: le escribe a `@BotFather`, manda `/newbot`, elige un nombre y un usuario para el bot. BotFather le da una llave (un texto largo con dos puntos en el medio). **No te la pega a vos.**
-2. *La persona*, en su terminal, parada en esta carpeta: `node instalar.mjs telegram-llave <el nombre>`, y pega la llave cuando se la pida. La prueba contra Telegram (le dice el nombre del bot) y la guarda. Tiene que terminar en `OK`.
+2. *La persona*, en su terminal, parada en esta carpeta: `node instalar.mjs telegram-llave <el nombre>`, con la llave de BotFather recién copiada (la lee del portapapeles). La prueba contra Telegram (le dice el nombre del bot) y la guarda. Tiene que terminar en `OK`.
 3. *Vos*:
 
 ```

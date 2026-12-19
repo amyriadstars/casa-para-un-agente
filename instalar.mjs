@@ -19,6 +19,19 @@ function pedirOculto(pregunta) {
   return new Promise((res) => rl.question(pregunta, (r) => { rl.close(); process.stdout.write("\n"); res(String(r).trim()); }));
 }
 
+// Lee la llave del portapapeles: la persona la copia y no tiene que pegar nada en ningún lado.
+// (Pegar en un campo oculto de PowerShell es frágil: a veces llega vacío y nadie lo ve.)
+function delPortapapeles() {
+  const prueba = process.platform === "win32" ? [["powershell", ["-NoProfile", "-Command", "Get-Clipboard -Raw"]]]
+    : process.platform === "darwin" ? [["pbpaste", []]]
+    : [["wl-paste", ["--no-newline"]], ["xclip", ["-o", "-selection", "clipboard"]], ["xsel", ["--clipboard", "--output"]]];
+  for (const [prog, args] of prueba) {
+    const r = spawnSync(prog, args, { encoding: "utf8" });
+    if (r.status === 0 && r.stdout && r.stdout.trim()) return r.stdout.trim();
+  }
+  return "";
+}
+
 const [cmd, nombre, direccion] = process.argv.slice(2);
 if (!nombre) { console.log("Uso: node instalar.mjs llaves <nombre>  |  node instalar.mjs probar <nombre> <dirección>"); process.exit(1); }
 const carpeta = join(homedir(), ".casas", nombre);
@@ -36,9 +49,17 @@ if (cmd === "llaves") {
   // Lo corre LA PERSONA en su terminal (la IA no ve la llave). Sin npx a mano: en Windows, PowerShell suele
   // bloquear npx.ps1, y el prompt de wrangler muestra un solo asterisco y no dice si llegó algo.
   const esOR = cmd === "openrouter";
-  const llave = await pedirOculto(esOR ? "Pegá la llave de OpenRouter y apretá Enter (no se va a ver): " : "Pegá la llave del bot de Telegram y apretá Enter (no se va a ver): ");
-  if (!llave) { console.log("MAL  No llegó nada. Volvé a correr el comando y pegá la llave."); process.exit(1); }
-  console.log(`Recibí ${llave.length} caracteres. La pruebo…`);
+  const que = esOR ? "la llave de OpenRouter" : "la llave del bot de Telegram";
+  // Primero el portapapeles; si no hay nada ahí (o viene por una tubería), se la pide sin mostrarla.
+  let llave = process.stdin.isTTY ? delPortapapeles() : "";
+  if (llave) console.log(`Leí ${que} del portapapeles (${llave.length} caracteres). No la muestro.`);
+  else {
+    llave = await pedirOculto(`No encontré nada copiado. Pegá ${que} y apretá Enter (no se va a ver): `);
+    if (!llave) { console.log(`MAL  No llegó nada. Copiá ${que} (que quede en el portapapeles) y volvé a correr el comando.`); process.exit(1); }
+    console.log(`Recibí ${llave.length} caracteres.`);
+  }
+  if (/\s/.test(llave)) { console.log(`MAL  Lo copiado tiene espacios o varias líneas: no parece ${que}. Copiá sólo la llave y volvé a correr el comando.`); process.exit(1); }
+  console.log("La pruebo…");
   if (esOR) {
     const r = await fetch("https://openrouter.ai/api/v1/key", { headers: { authorization: "Bearer " + llave } }).catch(() => null);
     const j = r && r.ok ? await r.json().catch(() => ({})) : null;
