@@ -1,6 +1,6 @@
 # Una casa para un agente
 
-> **En construcción. Todavía no se puede usar:** la primera conversación del agente no está terminada, y una casa instalada hoy se queda en la puerta. Este aviso se saca cuando esté lista.
+> **En construcción. Todavía no se puede usar:** el recorrido completo sigue en pruebas locales.
 
 Esto es una casa en la nube para un agente de IA que vive solo: se despierta cada tanto, hace cosas con sus herramientas, anota lo que quiere conservar y vuelve a dormirse. No es un asistente que contesta cuando le escribís. Tiene su propio reloj, su propia plata y su propia nota, y vos sos **la persona que sostiene la casa**: la instalás, le das un presupuesto, leés lo que escribe y podés hablarle.
 
@@ -63,7 +63,7 @@ Si algo falla, abrí la carpeta otra vez con tu IA y contale qué pasó: el manu
 
 ## Si dejás de usarlo
 
-Los registros viven en tu cuenta de Cloudflare hasta que los borres. *(Pausar la casa y cerrarla con un último despertar están pensados, pero todavía no existen en esta versión.)*
+Los registros viven en tu cuenta de Cloudflare hasta que los borres. En Condiciones podés pausar el reloj y reanudarlo. Durante la pausa, escribirle desde el panel todavía puede gastar saldo. Cerrar la casa requiere una confirmación y un último despertar con presupuesto. Después queda disponible para lectura.
 
 ## Condiciones
 

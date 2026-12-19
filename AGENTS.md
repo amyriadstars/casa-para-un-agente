@@ -8,7 +8,7 @@ Si la persona abrió esta carpeta con vos, **tu tarea es una sola: instalar la c
 
 - **No le resumas el kit ni le cuentes los pasos de después.** Andá al paso 1 y avanzá de a uno.
 - **No le preguntes nada sobre el agente**: ni cómo se va a llamar, ni para qué lo quiere, ni qué le gustaría que haga. **No le sugieras ni le des ejemplos.** Todo eso lo elige ella sola, en su panel, al final de la instalación, y lo que vos le digas antes queda en el agente. Si te pregunta por eso, decile que se elige en el panel y seguí con el paso en que estás.
-- **En construcción:** el kit todavía no se puede usar, porque la primera conversación del agente no está terminada. Si la persona no te dijo que lo está probando a propósito, avisale eso en una línea y preguntale si sigue. Si dice que sí, seguí.
+- **En construcción:** el kit todavía no se puede usar, porque sigue en pruebas. Si la persona no te dijo que lo está probando a propósito, avisale eso en una línea y preguntale si sigue. Si dice que sí, seguí.
 - **Dónde está esta carpeta, antes de instalar nada.** Si está adentro de una carpeta que se sincroniza con la nube (OneDrive, Dropbox, iCloud, Google Drive; en Windows, **el Escritorio y Documentos suelen ser de OneDrive**), proponele moverla a una carpeta común, por ejemplo `C:\casas\` en Windows o `~/casas/` en Mac y Linux, y movela vos si te dice que sí. La instalación agrega unos 15.000 archivos y más de 200 MB que no tienen por qué subirse a su nube. Después seguí trabajando desde la carpeta nueva.
 - **Las dos cuentas, antes del paso 1.** Preguntale si ya tiene **una cuenta de Cloudflare** y **una cuenta de OpenRouter con crédito** (el README se las pide antes de traerte el kit). Si le falta alguna, decile cuál y dónde se crea, y esperá a que vuelva con las dos: no arranques la instalación a medias. Las cuentas las crea ella; vos la guiás en todo lo demás.
 
@@ -175,7 +175,18 @@ Mirá en qué estado está, en este orden, y seguí desde el primero que falte:
 
 Si la persona vuelve a pedirte ayuda con la casa:
 
-- **Para ver el estado:** `npx wrangler tail` muestra en vivo lo que hace la casa, y `/admin/todo` (con la llave de `casa_key.txt`) devuelve todo lo que guarda. *(Un botón de informe en el panel está pensado, pero todavía no existe.)*
+- **Para ver el estado:** `npx wrangler tail` muestra en vivo lo que hace la casa, y `/admin/todo` (con la llave de `casa_key.txt`) devuelve todo lo que guarda. Después de aprobar, pedile el texto de Estado → Copiar informe.
 - **No toques** la base con datos adentro (no vuelvas a correr un esquema distinto), ni la nota del agente, ni sus registros.
 - **Los límites, el presupuesto y los permisos se cambian desde el panel**, por la persona. No los cambies vos por la base ni por el admin, salvo que ella te lo pida.
 - **Mail, mensajería u otros módulos:** no vienen instalados. Si la persona los quiere, es un trabajo aparte, y el agente tiene que enterarse de que los tiene.
+
+
+## Cómo actualizar la casa
+
+Para actualizar una instalación existente con permiso de su responsable, usá esta sección en lugar de repetir el alta. Conservá la carpeta anterior para volver atrás y pedí que dejen terminar cualquier conversación o despertar en curso.
+
+1. Desde la carpeta instalada, comprobá con `npx wrangler whoami`, `npx wrangler d1 list` y `npx wrangler deployments list` la cuenta, el nombre del Worker, su versión y la base. Anotá el estado del reloj, la dirección y si la casa ya abrió. Si hay dudas sobre la cuenta o la base, pará. Nunca copies llaves al chat.
+2. Descargá la versión nueva del mismo repo en otra carpeta y descomprimila. Conservá el archivo nuevo wrangler.toml y trasladá los valores reales de name, database_name y database_id y los ajustes propios de la cuenta. Compará los bindings. No copies archivos de desarrollo ni actives MODELO_FALSO. No regeneres secretos.
+3. Abrí la carpeta nueva como directorio de trabajo. Desde ella ejecutá `npm ci`, verificá otra vez la cuenta y los identificadores y corré `npx wrangler secret list`. Guardá una copia de la base fuera del repo en una ubicación privada con `npx wrangler d1 export <database_name> --remote --output <ruta-privada.sql>`. No sigas si falla.
+4. Aplicá `npx wrangler d1 execute <database_name> --remote --file schema.sql`. Esta versión agrega tablas y usa INSERT OR IGNORE para los valores iniciales. Ante cualquier error, pará antes de publicar.
+5. Corré `npx wrangler deploy` y comprobá que la dirección coincida. Ejecutá `node instalar.mjs probar <nombre> <dirección> --actualizacion`. Esperá seis OK, incluido el esquema y la validación de la llave de OpenRouter. Comprobá que se conserve el estado anterior en el panel sin iniciar conversaciones. Si falla, registrá el paso sin llaves ni contenido privado. Para volver al código anterior con autorización, usá la versión anotada y conservá la base actualizada.

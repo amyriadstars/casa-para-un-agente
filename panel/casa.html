@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>La casa</title>
+<link rel="stylesheet" href="/panel/estilo.css">
+</head>
+<body class="casa">
+<header><h1 id="nombre">La casa</h1><p id="situacion">Leyendo la casa…</p></header>
+<nav>
+  <button data-p="charla" class="activo">Conversación</button>
+  <button data-p="estado">Estado</button>
+  <button data-p="escribe">Lo que escribe</button>
+  <button data-p="condiciones">Condiciones</button>
+</nav>
+<main>
+  <p id="aviso" role="status"></p>
+  <section id="charla" class="activo">
+    <div class="caja">
+      <h2>Conversación</h2>
+      <p class="ayuda">Escribirle lo despierta incluso en pausa. Primero paga la casa. Si llega al límite, se usa el saldo del agente.</p>
+      <div class="chat" id="hilo" aria-live="polite"></div>
+      <form id="enviar">
+        <label for="mensaje">Tu mensaje</label>
+        <textarea id="mensaje" maxlength="8000" required></textarea>
+        <button class="boton">Enviar</button>
+      </form>
+      <button class="boton sec" id="actualizar">Actualizar conversación</button>
+    </div>
+  </section>
+  <section id="estado">
+    <div class="caja"><h2>Cómo está</h2><p id="saldo"></p><p id="proximo"></p></div>
+    <div class="caja"><h2>Pedidos de presupuesto</h2><div id="pedidos"></div></div>
+    <div class="caja"><h2>Despertares</h2><div id="despertares"></div></div>
+    <div class="caja"><h2>Si algo falla</h2>
+      <p>El informe incluye ajustes y errores recientes. Podés compartirlo con la IA que instaló la casa.</p>
+      <button class="boton sec" id="copiar">Copiar informe</button>
+      <textarea id="informe" readonly hidden aria-label="Informe técnico"></textarea>
+    </div>
+  </section>
+  <section id="escribe">
+    <div class="caja"><h2>Su nota</h2><p id="nota"></p><div id="notas"></div></div>
+    <div class="caja"><h2>Registros</h2><div id="registros"></div></div>
+    <div class="caja"><h2>Diario</h2><div id="entradas"></div></div>
+  </section>
+  <section id="condiciones">
+    <div class="caja">
+      <h2>Nombre y propósito</h2>
+      <p class="ayuda">El agente elige su nombre. Puede proponer sumar algo al propósito. Vos decidís si lo confirmás.</p>
+      <div id="nombres"></div><p id="punta"></p><div id="propositos"></div><p id="trabajo"></p>
+    </div>
+    <form class="caja" id="ajustes">
+      <h2>Lo que se puede cambiar</h2>
+      <p class="ayuda">Los cambios se anuncian en el próximo despertar. El diario queda a la vista aunque lo desactives.</p>
+      <div class="fila" id="cantidades"></div><div id="permisos"></div>
+      <button class="boton">Guardar cambios</button>
+    </form>
+    <div class="caja" id="acciones">
+      <h2>Pausar o cerrar</h2>
+      <p>La pausa frena los despertares automáticos. Podés seguir conversando desde acá.</p>
+      <button id="pausa" class="boton sec"></button>
+      <button id="cerrar" class="boton peligro">Cerrar la casa…</button>
+    </div>
+  </section>
+</main>
+<dialog id="confirmacion" class="aviso">
+  <h2>¿Cerrar la casa para siempre?</h2>
+  <p>Va a tener un último despertar con aviso de cierre. Se usa su saldo o, si se agotó, lo que cubre la casa. Después se apagan el reloj y la conversación. Podrás seguir leyendo los registros.</p>
+  <div class="botones"><button class="boton sec" id="cancelar">Cancelar</button>
+    <button class="boton peligro" id="confirmar">Dar el último despertar y cerrar</button></div>
+</dialog>
+<script>
+const $ = id => document.getElementById(id);
+const k = new URLSearchParams(location.search).get("k");
+const fecha = x => new Date(x).toLocaleString();
+const usd = n => "USD " + Number(n).toFixed(6).replace(/0{1,4}$/, "");
+const campos = {
+  asignacion: ["Presupuesto diario (USD)",0,2,0.000001],
+  ahorro_dias: ["Días de ahorro",1,30,1],
+  tope_casa_dia: ["La casa cubre por día (USD)",0,2,0.000001],
+  horas_base: ["Horas entre despertares",1,72,0.01],
+  pasos_max: ["Pasos por despertar",5,60,1],
+  elige_reloj: ["Puede elegir su ritmo"], web: ["Leer y buscar en la web"],
+  navegador: ["Navegador real"], mirar_imagenes: ["Mirar imágenes"], diario: ["Escribir y leer el diario"]
+};
+let casa, ocupado = false;
+function elemento(padre, tipo, texto) {
+  const el = document.createElement(tipo);
+  if (texto != null) el.textContent = texto;
+  padre.append(el);
+  return el;
+}
+for (const [id,[titulo,min,max,step]] of Object.entries(campos)) {
+  const fila = elemento($(step ? "cantidades" : "permisos"), "label");
+  if (step) fila.append(titulo);
+  const input = elemento(fila, "input");
+  input.id = id;
+  if (step) Object.assign(input,{type:"number",min,max,step,required:true});
+  else { input.type="checkbox"; fila.append(" "+titulo); }
+}
+$("web").onchange = () => { if (!$("web").checked) $("navegador").checked=false; };
+$("navegador").onchange = () => { if ($("navegador").checked) $("web").checked=true; };
+function mostrar(id) {
+  document.querySelectorAll("section").forEach(s => s.classList.toggle("activo",s.id===id));
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("activo",b.dataset.p===id));
+  if (id==="charla") $("hilo").scrollTop=$("hilo").scrollHeight;
+}
+document.querySelectorAll("nav button").forEach(b => b.onclick=()=>mostrar(b.dataset.p));
+async function consultar(ruta, datos) {
+  const r = await fetch(ruta+"?k="+encodeURIComponent(k), datos ? {
+    method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify(datos)
+  } : {cache:"no-store"});
+  const j=await r.json();
+  if (!r.ok) throw Error(j.error || "Revisá el acceso.");
+  return j;
+}
+async function ejecutar(tarea) {
+  if (ocupado) return;
+  ocupado=true;
+  $("aviso").textContent="Un momento…";
+  try {
+    const aviso = await tarea();
+    casa=await consultar("/panel/api/casa");
+    pintar();
+    $("aviso").textContent=aviso || "";
+  } catch(e) { $("aviso").textContent=e.message; }
+  finally { ocupado=false; }
+}
+const accion = datos => ejecutar(async () => {
+  await consultar("/panel/api/casa",datos);
+  return "Guardado.";
+});
+function lista(id, dibujar) {
+  const contenedor=$(id==="diario"?"entradas":id);
+  contenedor.replaceChildren();
+  casa[id].forEach(x=>dibujar(contenedor,x));
+  if (!casa[id].length) contenedor.textContent="Todavía no hay entradas.";
+}
+function detalle(padre,titulo,texto) {
+  const d=elemento(padre,"details");
+  elemento(d,"summary",titulo);
+  elemento(d,"p",texto);
+}
+function pintar() {
+  const cerrada=["cerrando","cerrada"].includes(casa.estado);
+  $("nombre").textContent=casa.nombre;
+  $("situacion").textContent="Casa "+casa.estado+" · Saldo "+usd(casa.saldo);
+  $("saldo").textContent="Saldo del agente "+usd(casa.saldo)+" · Cubierto por la casa hasta ahora "+usd(casa.gasto);
+  $("proximo").textContent=cerrada ? "Reloj apagado" : casa.proximo ? "Próximo turno: "+fecha(casa.proximo) :
+    casa.proximo===null ? "Reloj apagado por el agente" : "En el próximo control del reloj";
+  $("nota").textContent=casa.nota;
+  $("punta").textContent="Propósito inicial: "+(casa.punta || "abierto");
+  $("trabajo").textContent="Su parte en la casa: "+(casa.trabajo || "sin definir");
+  $("informe").value=casa.informe;
+  $("pausa").textContent=casa.estado==="pausada" ? "Reanudar" : "Pausar su reloj";
+  for (const id of ["acciones","enviar"]) $(id).hidden=cerrada;
+  $("ajustes").querySelectorAll("input,button").forEach(e=>e.disabled=cerrada || casa.disponible[e.id]===false);
+  for (const [id,v] of Object.entries(casa.ajustes)) $(id)[typeof v==="boolean"?"checked":"value"]=v;
+  $("hilo").replaceChildren();
+  for (const m of casa.charla) {
+    const propio=m.quien==="responsable";
+    const burbuja=elemento($("hilo"),"div");
+    burbuja.className="msg "+(propio?"hu":"ag");
+    elemento(burbuja,"div",(propio?"Vos":casa.nombre)+" · "+fecha(m.creado)).className="quien";
+    burbuja.append(m.texto);
+  }
+  $("hilo").scrollTop=$("hilo").scrollHeight;
+  lista("notas",(p,x)=>detalle(p,"Versión hasta "+fecha(x.hasta),x.texto));
+  lista("registros",(p,x)=>detalle(p,fecha(x.creado)+" · "+x.titulo,x.texto));
+  lista("diario",(p,x)=>detalle(p,fecha(x.creado),x.texto));
+  lista("despertares",(p,x)=>detalle(p,fecha(x.inicio)+" · "+(x.motivo==="pausa"?x.final:x.motivo)+" · "+usd(x.costo),x.final || "En curso"));
+  lista("nombres",(p,x)=>elemento(p,"p",fecha(x.fecha)+" · "+x.anterior+" → "+x.nuevo));
+  lista("propositos",(p,x)=>{
+    elemento(p,"p",fecha(x.fecha || x.creado)+" · "+x.estado+" · "+x.texto);
+    if (!cerrada && x.estado==="pendiente") for (const aceptar of [true,false]) {
+      const btn=elemento(p,"button",aceptar?"Confirmar":"Rechazar");
+      btn.className="boton sec";
+      btn.onclick=()=>accion({accion:"proposito",id:x.id,aceptar});
+    }
+  });
+  lista("pedidos",(p,x)=>{
+    elemento(p,"p",x.centavos+" ¢ · "+x.para_que+" · "+x.estado);
+    if (cerrada || x.estado!=="pendiente") return;
+    const f=elemento(p,"form");
+    f.method="post"; f.action="/ventana/pedido";
+    for (const [name,value] of Object.entries({k,id:x.id,centavos:x.centavos,nota:""})) {
+      const campo=elemento(f,"input");
+      Object.assign(campo,{name,value,type:"hidden"});
+      if(name==="centavos") Object.assign(campo,{type:"number",min:0.01,max:100,step:0.01,required:true,ariaLabel:"Centavos"});
+      if(name==="nota") Object.assign(campo,{type:"text",placeholder:"Observación opcional"});
+    }
+    for (const valor of ["dar","no"])
+      Object.assign(elemento(f,"button",valor==="dar"?"Dar":"No dar"),{name:"accion",value:valor,className:"boton sec"});
+  });
+}
+$("actualizar").onclick=()=>ejecutar(async()=>{});
+$("enviar").onsubmit=e=>{
+  e.preventDefault();
+  ejecutar(async()=>{
+    const r=await consultar("/charla",{texto:$("mensaje").value});
+    $("mensaje").value="";
+    return r.respuesta?.startsWith("[la casa]") ? r.respuesta : "";
+  });
+};
+$("ajustes").onsubmit=e=>{
+  e.preventDefault();
+  const valores={};
+  for(const id of Object.keys(campos)) valores[id]=$(id).type==="checkbox"?$(id).checked:$(id).valueAsNumber;
+  accion({accion:"ajustes",valores});
+};
+$("pausa").onclick=()=>accion({accion:casa.estado==="pausada"?"reanudar":"pausar"});
+$("cerrar").onclick=()=>$("confirmacion").showModal();
+$("cancelar").onclick=()=>$("confirmacion").close();
+$("confirmar").onclick=()=>{
+  $("confirmacion").close();
+  accion({accion:"cerrar",confirmar:true});
+};
+$("copiar").onclick=async()=>{
+  $("informe").hidden=false;
+  $("informe").select();
+  try { await navigator.clipboard.writeText(casa.informe); $("aviso").textContent="Informe copiado."; }
+  catch { $("aviso").textContent="Seleccioná el informe y copialo."; }
+};
+ejecutar(async()=>{});
+</script>
+</body>
+</html>

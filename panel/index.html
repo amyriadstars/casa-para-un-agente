@@ -251,7 +251,7 @@
         body: JSON.stringify({ accion, revision: vista.revision, texto: campo ? $(campo).value : undefined })
       });
       if (!r.ok) throw new Error(r.j.error || "No se pudo guardar el turno.");
-      if (r.j.cerrado) { location.replace("/ventana?k=" + encodeURIComponent(K)); return; }
+      if (r.j.cerrado) { location.replace("/panel?k=" + encodeURIComponent(K)); return; }
       if (campo) $(campo).value = "";
       $("avisoTurno").textContent = "";
       vista = r.j;

@@ -1,3 +1,4 @@
+import CASA_HTML from "../panel/casa.html";
 // La casa del kit. El reloj nace APAGADO: se prende al aprobar la primera nota.
 import SEMILLA from "../semilla.md";
 import HERRAMIENTAS from "../herramientas.md";
@@ -96,7 +97,7 @@ async function sumarCasa(env, db, c) {
   if (d.usd >= tope && !d.avisado && env && env.TELEGRAM_TOKEN && chat) {
     d.avisado = true;
     {
-      try { await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chat, text: `🧾 [la casa] Hoy la casa ya pagó ${(d.usd * 100).toFixed(1)} centavos, y el tope es ${(tope * 100).toFixed(0)}. La conversación del panel frena hasta mañana.` }) }); } catch {}
+      try { await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chat, text: `🧾 [la casa] Hoy la casa ya pagó ${(d.usd * 100).toFixed(1)} centavos, y el tope es ${(tope * 100).toFixed(0)}. Si queda saldo del agente, la charla puede continuar con ese saldo.` }) }); } catch {}
     }
   }
   await ponerConf(db, "gasto_casa_hoy", JSON.stringify(d));
@@ -188,6 +189,10 @@ const fn = (name, description, properties = {}, required = []) => ({
   type: "function", function: { name, description, parameters: { type: "object", properties, required } },
 });
 const HERR = [
+  fn("leer_diario", "Sin id, lista tus últimas entradas. Con id, lee una completa.", {id:{type:"integer"}}),
+  fn("escribir_diario", "Dejá una entrada en tu diario. La persona responsable puede leerlo.", {texto:{type:"string"}}, ["texto"]),
+  fn("cambiar_nombre", "Elegí otro nombre. El anterior queda con fecha.", {nombre:{type:"string"}}, ["nombre"]),
+  fn("proponer_proposito", "Proponé agregar una línea al propósito. Requiere confirmación de la persona.", {texto:{type:"string"}}, ["texto"]),
   fn("leer_registros", "La lista de tus registros, del más nuevo al más viejo.", { cantidad: { type: "integer", description: "cuántos (hasta 50)" } }),
   fn("leer_registro", "Un registro entero.", { id: { type: "integer" } }, ["id"]),
   fn("escribir_registro", "Escribe un registro nuevo. Nadie tiene que aprobarlo.", { titulo: { type: "string" }, texto: { type: "string" } }, ["titulo", "texto"]),
@@ -288,6 +293,34 @@ async function buscar(q) {
 
 async function usar(env, db, despertar, nombre, a) {
   switch (nombre) {
+    case "escribir_diario":
+    case "leer_diario": {
+      if (await conf(db,"diario") !== "si") return "Diario desactivado.";
+      if (nombre === "leer_diario") {
+        const filas = a.id ? await db.prepare("SELECT * FROM diario WHERE id=?").bind(a.id).all()
+          : await db.prepare("SELECT id,creado,substr(texto,1,120) AS comienzo FROM diario ORDER BY id DESC LIMIT 50").all();
+        return JSON.stringify(filas.results);
+      }
+      if (typeof a.texto !== "string" || !a.texto.trim() || a.texto.length > 16000) return "Revisá el texto (hasta 16000 caracteres).";
+      await db.prepare("INSERT INTO diario(creado,texto) VALUES (?,?)").bind(ahora(),a.texto).run();
+      return "Entrada guardada.";
+    }
+    case "cambiar_nombre": {
+      const nuevo = typeof a.nombre === "string" && a.nombre.trim();
+      if (!nuevo || nuevo.length > 60 || /[\r\n]/.test(nuevo)) return "Nombre inválido.";
+      const anterior = await conf(db,"nombre");
+      if (nuevo !== anterior) await db.batch([
+        db.prepare("INSERT INTO nombres(fecha,anterior,nuevo) VALUES (?,?,?)").bind(ahora(),anterior || "",nuevo),
+        guardar(db,"nombre",nuevo)
+      ]);
+      return "Te llamás " + nuevo + ".";
+    }
+    case "proponer_proposito": {
+      if (typeof a.texto !== "string" || !a.texto.trim() || a.texto.length > 1500) return "Revisá la propuesta.";
+      if (await db.prepare("SELECT id FROM propositos WHERE estado='pendiente'").first()) return "Ya hay una propuesta pendiente.";
+      await db.prepare("INSERT INTO propositos(creado,texto) VALUES (?,?)").bind(ahora(),a.texto.trim()).run();
+      return "Propuesta pendiente de confirmación en el panel.";
+    }
     case "leer_registros": {
       const n = Math.min(Math.max(parseInt(a.cantidad) || 20, 1), 50);
       const r = await db.prepare("SELECT id, creado, titulo FROM registros ORDER BY id DESC LIMIT ?").bind(n).all();
@@ -540,7 +573,8 @@ async function despertar(env, motivo) {
   const sinReloj = (await conf(db, "sin_reloj")) === "1";
   if (!sinReloj) await ponerConf(db, "proximo", new Date(Date.now() + (await horasBase(db)) * 3600 * 1000).toISOString());
 
-  if (saldo <= 0) {
+  const cierreCasa = motivo === "cierre" && saldo <= 0 && !(await casaEnTope(db));
+  if (saldo <= 0 && !cierreCasa) {
     await db.prepare("UPDATE despertares SET fin = ?, final = ? WHERE id = ?").bind(ahora(), "(sin saldo: no arrancó)", id).run();
     return { id, pasos: 0, costo: 0, final: "sin saldo" };
   }
@@ -571,10 +605,11 @@ async function despertar(env, motivo) {
     cuandoAnterior = `Tu despertar anterior fue ${cuando}, a las ${local(anterior.inicio).split(", ")[1] || local(anterior.inicio)} (hace ${horas < 1 ? Math.round(horas * 60) + " minutos" : horas.toFixed(1) + " horas"}). Despertares no son días: puede haber varios en un mismo día.`;
   }
   const novedades = await conf(db, "novedades");
-  if (novedades) await ponerConf(db, "novedades", "");
+
   const nota = await conf(db, "nota_fija"), notaFecha = await conf(db, "nota_fija_fecha");
   const ultimos = (await db.prepare("SELECT id, creado, titulo FROM registros ORDER BY id DESC LIMIT 8").all()).results;
   const reloj =
+    (motivo === "cierre" ? "La persona decidió cerrar la casa. Este es tu último despertar. Tus registros se conservan.\n" : "") +
     `[${motivo}] ${fechaLarga()} (hora de Buenos Aires).\n` +
     // cuenta todas las veces que te arrancó, también las conversaciones del panel y las que no arrancaron por falta de saldo.
     `Este es tu despertar número ${id} en la casa (cuenta todas las veces que la casa te arrancó, también las conversaciones del panel y las que no arrancaron por falta de saldo).\n` +
@@ -591,8 +626,9 @@ async function despertar(env, motivo) {
   const mensajes = [{ role: "system", content: await sistema(db) }, { role: "user", content: reloj }];
   const pagaLectura = motivo === "mensaje" && (await conf(db, "despierta_familia")) === "1";
   if (motivo === "mensaje") await ponerConf(db, "despierta_familia", "0");
-  const { pasos, costo, final } = await pensar(env, db, id, mensajes, { pagaCasa: false, maxPasos: await numConf(db, "pasos_max", PASOS_MAX, 5, 60), pagaLectura });
+  const { pasos, costo, final } = await pensar(env, db, id, mensajes, { motivo, pagaCasa: cierreCasa, maxPasos: await numConf(db, "pasos_max", PASOS_MAX, 5, 60), pagaLectura });
   await db.prepare("UPDATE despertares SET fin = ?, pasos = ?, costo = ?, final = ? WHERE id = ?").bind(ahora(), pasos, costo, final.slice(0, 20000), id).run();
+  if (pasos && novedades) await db.prepare("UPDATE config SET v='' WHERE k='novedades' AND v=?").bind(novedades).run();
   return { id, pasos, costo, final };
 }
 
@@ -601,7 +637,10 @@ async function sistema(db) {
   const inicio = JSON.parse(await conf(db, "inicio") || "null");
   if (!inicio) return base;
   inicio.nombre = await conf(db, "nombre");
-  return base + "\n\n" + coordenadas(inicio, false);
+  const historia = await db.prepare("SELECT fecha,texto FROM propositos WHERE estado='confirmado' ORDER BY id").all();
+  return [base, coordenadas(inicio, false), ...historia.results.map(p =>
+    p.fecha + " · Quien sostiene esta casa quiere que en ella haya lugar para esto: " + p.texto
+  )].join("\n\n");
 }
 
 function sistemaBase(modelo) {
@@ -614,6 +653,10 @@ function sistemaBase(modelo) {
 //   imágenes: config.imagenes = "si" (dibujar), config.mirar_imagenes = "si" (mirar_imagen)
 async function herramientasActivas(env, db) {
   const fuera = new Set();
+  if (await conf(db,"diario") !== "si") {
+    fuera.add("leer_diario");
+    fuera.add("escribir_diario");
+  }
   if (!env.CORREO || !(await conf(db, "direccion"))) ["leer_mensajes", "escribir", "mostrar_imagen", "quien_me_despierta"].forEach((x) => fuera.add(x));
   fuera.add("escribir_telegram");  // en el kit, escribirte hace lo mismo y además deja el mensaje en el panel
   if (!env.BROWSER || (await conf(db, "navegador")) === "no") fuera.add("leer_con_navegador");
@@ -625,14 +668,20 @@ async function herramientasActivas(env, db) {
   return HERR.filter((h) => !fuera.has(h.function.name));
 }
 
-async function pensar(env, db, id, mensajes, { pagaCasa, maxPasos, pagaLectura = false }) {
-  const tools = await herramientasActivas(env, db);
+async function pensar(env, db, id, mensajes, { pagaCasa, maxPasos, pagaLectura = false, motivo = "charla" }) {
+  const tools = (await herramientasActivas(env, db)).filter(t =>
+    motivo !== "cierre" || !["proximo_despertar","pedir_mas","proponer_proposito"].includes(t.function.name));
   const modelo = await conf(db, "modelo");
   let saldo = parseFloat(await conf(db, "saldo"));
   let pasos = 0, costo = 0, final = "";
   while (pasos < maxPasos) {
     if (!pagaCasa && saldo <= 0) { final = final || "(se terminó el saldo en el medio)"; break; }
-    const r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    if (pagaCasa && await casaEnTope(db)) {
+      if (saldo <= 0) { final = "(sin saldo para continuar)"; break; }
+      pagaCasa = false;
+    }
+    const simulado = env.MODELO_FALSO === "1";
+    const r = simulado ? Response.json(pasoLocal(tools, pasos, motivo)) : await fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
       headers: { authorization: `Bearer ${env.OPENROUTER_KEY}`, "content-type": "application/json", "x-title": "casa nube" },
       body: JSON.stringify({ model: modelo, messages: mensajes, tools, max_tokens: 6000, usage: { include: true } }),
@@ -669,7 +718,8 @@ async function pensar(env, db, id, mensajes, { pagaCasa, maxPasos, pagaLectura =
     for (const [i, tc] of m.tool_calls.entries()) {
       let args = {};
       try { args = JSON.parse(tc.function.arguments || "{}"); } catch { /* vacío */ }
-      const salida = await usar(env, db, id, tc.function.name, args);
+      const salida = tools.some(t => t.function.name === tc.function.name)
+        ? await usar(env, db, id, tc.function.name, args) : "Herramienta desactivada.";
       await db.prepare("INSERT INTO pasos (despertar, creado, herramienta, entrada, salida, costo) VALUES (?,?,?,?,?,?)")
         .bind(id, ahora(), tc.function.name, JSON.stringify(args).slice(0, 20000), String(salida).slice(0, 20000), i === 0 ? c : 0).run();
       mensajes.push({ role: "tool", tool_call_id: tc.id, content: String(salida) });
@@ -690,10 +740,10 @@ async function charlar(env, texto, imagen) {
     texto = (texto ? texto + "\n\n" : "") + `[Te mandaron una imagen por la conversación. Queda en ${await urlCasa(db)}/imagen/${id}; la podés volver a mirar con mirar_imagen.]`;
   }
   await db.prepare("INSERT INTO charla (creado, quien, texto) VALUES (?,?,?)").bind(ahora(), "responsable", texto).run();
-  const enTope = await casaEnTope(db);
-  if (enTope) {
-    const aviso = `[la casa] Hoy la casa ya pagó ${(enTope.usd * 100).toFixed(1)} centavos y el tope es ${(enTope.tope * 100).toFixed(0)}: la charla sigue mañana. Tu mensaje quedó guardado y él lo va a ver.`;
-    return aviso; // no va a la charla: si no, mañana él lo leería como dicho por él
+  const pagaCasa = !(await casaEnTope(db));
+  if (!pagaCasa) {
+    await acreditar(db);
+    if (Number(await conf(db,"saldo")) <= 0) return "[la casa] Sin saldo para responder. Tu mensaje quedó guardado.";
   }
   const modelo = await conf(db, "modelo");
   const d = await db.prepare("INSERT INTO despertares (inicio, motivo, modelo) VALUES (?,?,?)").bind(ahora(), "charla", modelo).run();
@@ -702,14 +752,14 @@ async function charlar(env, texto, imagen) {
   const nota = await conf(db, "nota_fija");
   const mensajes = [{
     role: "system",
-    content: (await sistema(db)) + (nota ? `\n\n---\n\n# Tu nota fija\n\n${nota}` : "") + `\n\n---\n\n# Ahora\n\nEstás en una conversación con la persona responsable, en vivo. Es ${fechaLarga()} (hora de Buenos Aires). Cada mensaje lleva su hora: así ves cuánto tiempo pasó entre uno y otro. Esta charla la paga la casa, no tu asignación. Lo que quieras recordar después de la charla, anotalo en tus registros.`,
+    content: (await sistema(db)) + (nota ? `\n\n---\n\n# Tu nota fija\n\n${nota}` : "") + `\n\n---\n\n# Ahora\n\nEstás en una conversación con la persona responsable, en vivo. Es ${fechaLarga()} (hora de Buenos Aires). Cada mensaje lleva su hora: así ves cuánto tiempo pasó entre uno y otro. ${pagaCasa ? "Esta charla la paga la casa." : "Esta charla usa tu saldo."} Lo que quieras recordar después de la charla, anotalo en tus registros.`,
   }];
   for (const m of hist) mensajes.push({ role: m.quien === "responsable" ? "user" : "assistant", content: `[${local(m.creado)}] ${m.texto}` });
   if (dataUrl) {
     const ultimo = mensajes[mensajes.length - 1];
     ultimo.content = [{ type: "text", text: ultimo.content }, { type: "image_url", image_url: { url: dataUrl } }];
   }
-  const { pasos, costo, final } = await pensar(env, db, id, mensajes, { pagaCasa: true, maxPasos: 10 });
+  const { pasos, costo, final } = await pensar(env, db, id, mensajes, { pagaCasa, maxPasos: 10 });
   const respuesta = (final || "").replace(/^\[\d{2}\/\d{2}\/\d{4},? \d{2}:\d{2}\]\s*/, "").trim() || "(no contestó)";
   await db.prepare("INSERT INTO charla (creado, quien, texto) VALUES (?,?,?)").bind(ahora(), "el", respuesta).run();
   await db.prepare("UPDATE despertares SET fin = ?, pasos = ?, costo = ?, final = ? WHERE id = ?").bind(ahora(), pasos, costo, respuesta.slice(0, 20000), id).run();
@@ -1067,6 +1117,143 @@ async function estadoPanel(env, db) {
     modelos: MODELOS,
   };
 }
+const CAMPOS_CASA = ["asignacion", "ahorro_dias", "tope_casa_dia", "horas_base", "pasos_max",
+  "elige_reloj", "web", "navegador", "mirar_imagenes", "diario"];
+
+function avisoCasa(db, texto) {
+  return db.prepare(`INSERT INTO config(k,v) VALUES ('novedades',?)
+    ON CONFLICT(k) DO UPDATE SET v=trim(config.v || char(10) || excluded.v)`).bind(texto);
+}
+
+async function datosCasa(env) {
+  const db = env.DB;
+  const leer = async sql => (await db.prepare(sql).all()).results;
+  const c = Object.fromEntries((await leer("SELECT k,v FROM config")).map(x => [x.k,x.v]));
+  const inicio = JSON.parse(c.inicio);
+  const ajustes = {};
+  for (const k of CAMPOS_CASA)
+    ajustes[k] = typeof inicio[k] === "boolean" ? c[k] === "si" : Number(c[k]);
+  const fallos = await leer(`SELECT inicio,motivo,CASE WHEN fin IS NULL THEN 'incompleto'
+    WHEN final LIKE '(sin saldo%' THEN 'sin saldo' ELSE 'falló el modelo' END AS error
+    FROM despertares WHERE fin IS NULL OR final LIKE '(error%' OR final LIKE '(sin saldo%' ORDER BY id DESC LIMIT 5`);
+  const estado = c.estado_casa || "activa";
+  const informe = JSON.stringify({ fecha: ahora(), estado, reloj: c.reloj, modelo: c.modelo,
+    saldo: Number(c.saldo), proximo: c.proximo, ajustes, fallos: fallos.map(f => ({
+      ...f, motivo: ["reloj","mensaje","charla","cierre"].includes(f.motivo) ? f.motivo : "manual"
+    })) }, null, 2);
+  return { estado, ajustes, informe, nombre: c.nombre, punta: inicio.punta, trabajo: inicio.trabajo,
+    proximo: c.sin_reloj === "1" ? null : c.proximo, saldo: Number(c.saldo), nota: c.nota_fija,
+    gasto: Number(c.gasto_casa), disponible: { navegador: !!env.BROWSER, mirar_imagenes: !!env.AI },
+    charla: await leer("SELECT * FROM charla ORDER BY id"),
+    notas: await leer("SELECT * FROM notas_viejas ORDER BY id DESC"),
+    registros: await leer("SELECT * FROM registros ORDER BY id DESC"),
+    diario: await leer("SELECT * FROM diario ORDER BY id DESC"),
+    nombres: await leer("SELECT * FROM nombres ORDER BY id DESC"),
+    propositos: await leer("SELECT * FROM propositos ORDER BY id DESC"),
+    pedidos: await leer("SELECT * FROM pedidos ORDER BY id DESC"),
+    despertares: await leer("SELECT id,inicio,fin,motivo,pasos,costo,final FROM despertares ORDER BY id DESC")
+  };
+}
+
+async function accionCasa(env, b) {
+  const db = env.DB;
+  const estado = await conf(db,"estado_casa") || "activa";
+  if (estado === "cerrada" || estado === "cerrando") return json({ error: "Casa cerrada o en cierre." },409);
+  const cambios = [];
+  switch (b?.accion) {
+    case "ajustes": {
+      const inicio = JSON.parse(await conf(db,"inicio"));
+      if (!b.valores || typeof b.valores !== "object" || Object.keys(b.valores).some(k => !CAMPOS_CASA.includes(k)) ||
+          CAMPOS_CASA.some(k => !(k in b.valores))) return json({ error: "Revisá los campos." },400);
+      const { errores, valores } = revisarInicio({ ...inicio, ...b.valores }, env);
+      if (errores.length) return json({ error: errores.join(" · ") },400);
+      const lista = [];
+      for (const k of CAMPOS_CASA) {
+        const v = typeof valores[k] === "boolean" ? (valores[k] ? "si" : "no") : String(valores[k]);
+        const anterior = await conf(db,k);
+        if (anterior === v) continue;
+        cambios.push(guardar(db,k,v));
+        lista.push(k + ": " + anterior + " → " + v);
+        if (k === "elige_reloj" && v === "no") cambios.push(guardar(db,"sin_reloj",0), guardar(db,"proximo",""));
+      }
+      if (lista.length) cambios.push(avisoCasa(db,"Cambios en la casa: " + lista.join(", ")));
+      break;
+    }
+    case "proposito": {
+      if (!Number.isInteger(b.id) || typeof b.aceptar !== "boolean") return json({error:"Decisión inválida."},400);
+      const p = await db.prepare("SELECT * FROM propositos WHERE id=? AND estado='pendiente'").bind(b.id).first();
+      if (!p) return json({error:"La propuesta ya se resolvió."},409);
+      const decision = b.aceptar ? "confirmado" : "rechazado";
+      cambios.push(db.prepare("UPDATE propositos SET estado=?, fecha=? WHERE id=?").bind(decision,ahora(),p.id),
+        avisoCasa(db,"Propósito " + decision + ": " + p.texto));
+      break;
+    }
+    case "pausar":
+    case "reanudar":
+      cambios.push(guardar(db,"estado_casa",b.accion === "pausar" ? "pausada" : "activa"));
+      break;
+    case "cerrar": {
+      if (b.confirmar !== true) return json({error:"Confirmá el cierre."},400);
+      await acreditar(db);
+      if (Number(await conf(db,"saldo")) <= 0 && await casaEnTope(db))
+        return json({error:"No hay saldo para el último despertar. La casa sigue abierta."},409);
+      // La exclusión se comparte con el reloj, la charla y los demás botones.
+      // Si se corta tras completar la despedida, recuperar el cierre sin repetirla.
+      const anterior = await db.prepare("SELECT fin,pasos FROM despertares WHERE motivo='cierre' ORDER BY id DESC LIMIT 1").first();
+      let resultado;
+      try {
+        resultado = anterior?.fin && anterior.pasos ? anterior : await despertar(env,"cierre");
+      } catch {
+        return json({error:"Se interrumpió el cierre. Revisá el informe antes de reintentar."},502);
+      }
+      if (!resultado.pasos) {
+        return json({error:"El último despertar no arrancó. La casa sigue abierta."},409);
+      }
+      cambios.push(guardar(db,"estado_casa","cerrada"),guardar(db,"reloj","apagado"),
+        guardar(db,"proximo",""),guardar(db,"despertar_por_mensaje",0));
+      break;
+    }
+    default: return json({ error: "Acción desconocida." },400);
+  }
+  if (cambios.length) await db.batch(cambios);
+  return json({ok:true});
+}
+
+async function latido(env) {
+  const db = env.DB;
+  if (await conf(db,"inicio_cerrado") !== "1" || await conf(db,"reloj") !== "prendido") return;
+  const estado = await conf(db,"estado_casa");
+  const proximo = await conf(db,"proximo");
+  const toca = await conf(db,"sin_reloj") !== "1" && (!proximo || new Date(proximo) <= new Date());
+  if (estado === "pausada" && toca) {
+    const fecha = ahora();
+    await db.batch([
+      db.prepare("INSERT INTO despertares(inicio,fin,motivo,modelo,final) VALUES (?,?,?,?,?)")
+        .bind(fecha,fecha,"pausa",await conf(db,"modelo"),"despertar omitido por pausa"),
+      guardar(db,"proximo",new Date(Date.now() + await horasBase(db)*3600000).toISOString())
+    ]);
+  }
+  if (estado && estado !== "activa") return;
+  if (await conf(db,"despertar_por_mensaje") === "1") {
+    await ponerConf(db,"despertar_por_mensaje","0");
+    await despertar(env,"mensaje");
+  } else if (toca) await despertar(env,"reloj");
+}
+
+function pasoLocal(tools, paso, motivo) {
+  const acciones = [
+    ["escribir_diario",{texto:"Entrada de prueba"}],
+    ["cambiar_nombre",{nombre:"Ensayo"}],
+    ["proponer_proposito",{texto:"Explorar la casa de prueba"}],
+    ["escribir_registro",{titulo:"Prueba",texto:"Registro local"}]
+  ];
+  const llamadas = paso || motivo === "charla" || motivo === "cierre" ? [] :
+    acciones.filter(([nombre]) => tools.some(t => t.function.name === nombre))
+      .map(([name,args],i) => ({ id:"local"+i, type:"function", function:{name,arguments:JSON.stringify(args)} }));
+  const mensaje = llamadas.length ? {tool_calls:llamadas} : {content:motivo === "cierre" ? "Último despertar de prueba." : "Respuesta local de prueba."};
+  return {choices:[{message:mensaje}],usage:{cost:0.001}};
+}
+
 async function panel(req, env, url, partes) {
   const db = env.DB;
   if (partes[1] === "estilo.css") return new Response(PANEL_CSS, { headers: { "content-type": "text/css; charset=utf-8" } });
@@ -1076,10 +1263,17 @@ async function panel(req, env, url, partes) {
   if (!(await conf(db, "url_casa"))) await ponerConf(db, "url_casa", url.origin);  // para las imágenes y Telegram
   const cerrado = (await conf(db, "inicio_cerrado")) === "1";
   if (!partes[1]) {
-    if (cerrado) return new Response(null, { status: 303, headers: { location: `/ventana?k=${encodeURIComponent(k)}` } });
+    if (cerrado) return new Response(CASA_HTML, {headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store"}});
     return new Response(PANEL_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
   }
   if (partes[1] !== "api") return new Response("No.\n", { status: 404 });
+  if (partes[2] === "casa") {
+    if (!cerrado) return json({error:"Falta aprobar."},409);
+    if (req.method === "GET") return json(await datosCasa(env));
+    if (req.method !== "POST") return json({error:"Método inválido."},405);
+    const datos = await req.json().catch(() => null);
+    return exclusivo(db, () => accionCasa(env,datos));
+  }
   if (partes[2] === "estado") return json(await estadoPanel(env, db));
   if (partes[2] === "conversacion") {
     try {
@@ -1181,21 +1375,14 @@ export default {
   },
 
   async scheduled(evento, env, ctx) {
-    const db = env.DB;
-    if (env.MODELO_FALSO === "1" || await conf(db, "inicio_cerrado") !== "1" || await conf(db, "reloj") !== "prendido") return;
-    const proximo = await conf(db, "proximo");
-    const sinReloj = (await conf(db, "sin_reloj")) === "1";
-    const porMensaje = (await conf(db, "despertar_por_mensaje")) === "1";
-    if (porMensaje) {
-      await ponerConf(db, "despertar_por_mensaje", "0");
-      ctx.waitUntil(despertar(env, "mensaje"));
-    } else if (!sinReloj && (!proximo || new Date(proximo) <= new Date())) {
-      ctx.waitUntil(despertar(env, "reloj"));
-    }
+    if (env.MODELO_FALSO === "1") return;
+    ctx.waitUntil(exclusivo(env.DB, () => latido(env)));
   },
 
   async fetch(req, env) {
     const url = new URL(req.url);
+    if (env.MODELO_FALSO === "1" && !["localhost","127.0.0.1","[::1]"].includes(url.hostname))
+      return json({error:"Sólo en local."},403);
     const partes = url.pathname.split("/").filter(Boolean);
     // Sus imágenes: públicas para quien tenga la dirección (el id es al azar).
     if (partes[0] === "panel") return panel(req, env, url, partes);
@@ -1208,6 +1395,7 @@ export default {
       if (!m || !chat || String(m.chat && m.chat.id) !== String(chat)) return json({ ok: true });
       // Antes de aprobar la primera nota, nada de lo que entra por acá le llega al agente: su primera
       // conversación es la del panel. Se le dice a la persona, y no se guarda.
+      if (["cerrada","cerrando"].includes(await conf(env.DB,"estado_casa"))) return json({ok:true});
       if ((await conf(env.DB, "inicio_cerrado")) !== "1") {
         if (env.TELEGRAM_TOKEN) await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chat, text: "La casa todavía no abrió: esto no le llega al agente. Su primera conversación es la del panel." }) }).catch(() => {});
         return json({ ok: true });
@@ -1232,27 +1420,29 @@ export default {
       const k = f && f.get("k");
       if (!f || !env.CHARLA_KEY || k !== env.CHARLA_KEY) return new Response("No.\n", { status: 403 });
       const db = env.DB;
-      const id = parseInt(f.get("id"));
-      const p = await db.prepare("SELECT * FROM pedidos WHERE id = ?").bind(id).first();
-      const volver = () => new Response(null, { status: 303, headers: { location: `/ventana?k=${encodeURIComponent(k)}` } });
-      if (!p || p.estado !== "pendiente") return volver();
-      const nota = String(f.get("nota") || "").trim().slice(0, 300);
-      const cuando = local(p.creado);
-      let linea;
-      if (f.get("accion") === "dar") {
-        const cent = Math.min(Math.max(parseFloat(f.get("centavos")) || 0, 0), 100);
-        if (!(cent > 0)) return volver();
-        await ponerConf(db, "saldo", ((parseFloat(await conf(db, "saldo")) || 0) + cent / 100).toFixed(6));
-        await db.prepare("UPDATE pedidos SET estado = ? WHERE id = ?").bind(`dado: ${cent}¢, ${local(ahora())}`, id).run();
-        linea = `La persona responsable te dio ${cent}¢ por tu pedido (el del ${cuando}${cent !== p.centavos ? `, de ${p.centavos}¢` : ""}). Ya están en tu saldo.`;
-      } else {
-        await db.prepare("UPDATE pedidos SET estado = ? WHERE id = ?").bind(`no, ${local(ahora())}`, id).run();
-        linea = `La persona responsable contestó que no a tu pedido de ${p.centavos}¢ (el del ${cuando}).`;
-      }
-      if (nota) linea += ` Te dejó una línea: "${nota}"`;
-      const prev = await conf(db, "novedades");
-      await ponerConf(db, "novedades", (prev ? prev + "\n\n---\n\n" : "") + linea);
-      return volver();
+      return exclusivo(db, async () => {
+        const id = parseInt(f.get("id"));
+        const p = await db.prepare("SELECT * FROM pedidos WHERE id = ?").bind(id).first();
+        const volver = () => new Response(null, { status: 303, headers: { location: `/panel?k=${encodeURIComponent(k)}` } });
+        if (!p || p.estado !== "pendiente" || ["cerrada","cerrando"].includes(await conf(db,"estado_casa"))) return volver();
+        const nota = String(f.get("nota") || "").trim().slice(0, 300);
+        const cuando = local(p.creado);
+        let linea;
+        if (f.get("accion") === "dar") {
+          const cent = Math.min(Math.max(parseFloat(f.get("centavos")) || 0, 0), 100);
+          if (!(cent > 0)) return volver();
+          await ponerConf(db, "saldo", ((parseFloat(await conf(db, "saldo")) || 0) + cent / 100).toFixed(6));
+          await db.prepare("UPDATE pedidos SET estado = ? WHERE id = ?").bind(`dado: ${cent}¢, ${local(ahora())}`, id).run();
+          linea = `La persona responsable te dio ${cent}¢ por tu pedido (el del ${cuando}${cent !== p.centavos ? `, de ${p.centavos}¢` : ""}). Ya están en tu saldo.`;
+        } else {
+          await db.prepare("UPDATE pedidos SET estado = ? WHERE id = ?").bind(`no, ${local(ahora())}`, id).run();
+          linea = `La persona responsable contestó que no a tu pedido de ${p.centavos}¢ (el del ${cuando}).`;
+        }
+        if (nota) linea += ` Te dejó una línea: "${nota}"`;
+        const prev = await conf(db, "novedades");
+        await ponerConf(db, "novedades", (prev ? prev + "\n\n---\n\n" : "") + linea);
+        return volver();
+      });
     }
     if (partes[0] === "ventana") {
       if (!env.CHARLA_KEY || url.searchParams.get("k") !== env.CHARLA_KEY) return new Response("No.\n", { status: 403 });
@@ -1262,11 +1452,14 @@ export default {
       if (!env.CHARLA_KEY || url.searchParams.get("k") !== env.CHARLA_KEY) return new Response("No.\n", { status: 403 });
       const abierta = (await conf(env.DB, "reloj")) === "prendido";
       if (req.method === "POST") {
-        if (!abierta || env.MODELO_FALSO === "1" || await conf(env.DB, "inicio_cerrado") !== "1") return json({ error: "Todavía no abrimos la puerta." }, 409);
+        if (!abierta || await conf(env.DB, "inicio_cerrado") !== "1") return json({ error: "Todavía no abrimos la puerta." }, 409);
         const b = await req.json().catch(() => ({}));
         const t = String(b.texto || "").trim().slice(0, 8000);
         if (!t && !b.imagen) return json({ error: "vacío" }, 400);
-        return json({ respuesta: await charlar(env, t, b.imagen) });
+        return exclusivo(env.DB, async () => {
+          if (["cerrada","cerrando"].includes(await conf(env.DB,"estado_casa"))) return json({error:"Casa cerrada."},409);
+          return json({ respuesta: await charlar(env, t, b.imagen) });
+        });
       }
       const filas = (await env.DB.prepare("SELECT * FROM (SELECT * FROM charla ORDER BY id DESC LIMIT 200) ORDER BY id").all()).results;
       return new Response(paginaCharla(url.searchParams.get("k"), filas, abierta), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
@@ -1275,6 +1468,8 @@ export default {
     const llave = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
     if (!env.CASA_KEY || llave !== env.CASA_KEY) return json({ error: "No." }, 403);
     const db = env.DB;
+    if (env.MODELO_FALSO === "1" && partes[1] === "latido" && req.method === "POST")
+      return exclusivo(db, async () => { await latido(env); return json({ok:true}); });
     if (partes[1] === "probar_dibujo") {
       const r = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", { prompt: url.searchParams.get("d") || "a small house in the clouds", steps: 6 });
       return new Response(Uint8Array.from(atob(r.image), (c) => c.charCodeAt(0)), { headers: { "content-type": "image/jpeg" } });
@@ -1289,14 +1484,17 @@ export default {
       return json({ fuente, diag, primeros: resultados.slice(0, 3) });
     }
     if (partes[1] === "despertar" && req.method === "POST") {
-      if (await conf(db, "inicio_cerrado") !== "1" || env.MODELO_FALSO === "1") return json({ error: "Despertar bloqueado." }, 409);
-      return json(await despertar(env, url.searchParams.get("motivo") || "a mano"));
+      if (await conf(db, "inicio_cerrado") !== "1" || ["cerrada","cerrando","pausada"].includes(await conf(db,"estado_casa"))) return json({ error: "Despertar bloqueado." }, 409);
+      return exclusivo(db, async () => {
+        if (await conf(db,"estado_casa") === "cerrada") return json({error:"Casa cerrada."},409);
+        return json(await despertar(env, "a mano"));
+      });
     }
     if (partes[1] === "config" && req.method === "POST") {
       const b = await req.json();
-      const protegidos = ["inicio", "inicio_cerrado", "condiciones", "nota_fija", "nota_fija_fecha"];
+      const protegidos = ["estado_casa","nombre","inicio", "inicio_cerrado", "condiciones", "nota_fija", "nota_fija_fecha"];
       if (Object.keys(b).some(k => protegidos.includes(k)) ||
-          (String(b.reloj) === "prendido" && await conf(db, "inicio_cerrado") !== "1"))
+          (String(b.reloj) === "prendido" && (await conf(db, "inicio_cerrado") !== "1" || await conf(db,"estado_casa") === "cerrada")))
         return json({ error: "Primero hay que aprobar la nota desde el panel." }, 409);
       for (const [k, v] of Object.entries(b)) await ponerConf(db, k, v);
       return json({ ok: true });
@@ -1309,7 +1507,7 @@ export default {
     }
     if (partes[1] === "todo") {
       const t = {};
-      for (const tabla of ["config", "registros", "mensajes", "despertares", "pasos", "pedidos", "charla", "llegada"]) t[tabla] = (await db.prepare(`SELECT * FROM ${tabla}`).all()).results;
+      for (const tabla of ["config", "registros", "mensajes", "despertares", "pasos", "pedidos", "charla", "llegada", "diario", "nombres", "propositos"]) t[tabla] = (await db.prepare(`SELECT * FROM ${tabla}`).all()).results;
       t.config = t.config.filter((c) => !["alias", "telegram_secret"].includes(c.k));  // ni las casillas reales ni el secreto de Telegram salen de la casa
       return json(t);
     }

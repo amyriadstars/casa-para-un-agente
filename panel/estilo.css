@@ -71,3 +71,20 @@ a { color:var(--acento); }
 .msg, #borrador { white-space:pre-wrap; overflow-wrap:anywhere; }
 #historia:not(:empty) { margin-bottom:16px; }
 #avisoTurno:not(:empty) { position:sticky; bottom:0; padding:12px; background:var(--papel); color:var(--aviso); }
+
+.casa .caja { overflow-wrap:anywhere; }
+.casa .caja p, .casa details { white-space:pre-wrap; }
+.casa details { border-top:1px solid var(--linea); padding:10px 0; }
+.casa summary { cursor:pointer; }
+.casa .boton { margin:8px 6px 0 0; }
+.casa #hilo { margin-bottom:14px; }
+.casa #permisos label { display:block; margin:10px 0; }
+.casa #cantidades { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; }
+.casa dialog { width:min(90vw,480px); color:var(--tinta); border:1px solid var(--linea); }
+.casa dialog::backdrop { background:#211d1799; }
+.casa #aviso:not(:empty) { position:sticky; top:0; padding:10px; background:var(--papel); z-index:1; }
+@media (max-width:540px) {
+  .casa main, .casa header, .casa nav { padding-inline:12px; }
+  .casa nav button { flex:1 1 42%; font-size:14px; }
+  .casa .caja { padding:14px; }
+}

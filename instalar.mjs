@@ -104,7 +104,12 @@ if (cmd === "llaves") {
   const t = r3.ok ? await r3.json() : null;
   const reloj = t && (t.config.find((c) => c.k === "reloj") || {}).v;
   chequeo(r3.ok, "el admin con llave contesta");
-  chequeo(reloj === "apagado", `el reloj está apagado (dice: ${reloj})`);
+  const actualizacion = process.argv.includes("--actualizacion");
+  const iniciado = t?.config.some(c => c.k === "inicio_cerrado" && c.v === "1");
+  const cerrada = t?.config.some(c => c.k === "estado_casa" && c.v === "cerrada");
+  const esperado = actualizacion && iniciado && !cerrada ? "prendido" : "apagado";
+  chequeo(reloj === esperado, `reloj esperado: ${esperado} (dice: ${reloj})`);
+  if (actualizacion) chequeo(["diario","nombres","propositos","llegada"].every(k => Array.isArray(t?.[k])), "esquema actualizado");
   const r4 = await fetch(base + "/admin/openrouter", { headers: { authorization: "Bearer " + llave } }).then((x) => x.json()).catch(() => ({}));
   chequeo(!!r4.ok, r4.ok ? `la llave de OpenRouter anda${r4.etiqueta && !/^sk-/.test(r4.etiqueta) ? ` ("${r4.etiqueta}")` : ""}, límite: ${r4.limite == null ? "SIN LÍMITE (que la persona le ponga uno)" : r4.limite + " dólares"}` : `la llave de OpenRouter: ${r4.error || "no se pudo mirar"}`);
   console.log(bien ? "\nTodo bien." : "\nAlgo salió mal. Pará y anotalo en NOTAS-DE-INSTALACION.md.");
