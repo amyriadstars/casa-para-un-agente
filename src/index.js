@@ -934,7 +934,7 @@ async function respuestaInicial(env, mensajes, tools, cerrar, modelo) {
   });
   const data = await res.json();
   if (!res.ok || !data.choices?.[0]?.message || !Number.isFinite(data.usage?.cost) || data.usage.cost < 0)
-    throw new Error("Respuesta incompleta");
+    throw new Error(`Respuesta incompleta del modelo (${res.status}): ${JSON.stringify(data.error || data).slice(0, 200)}`);
   return { mensaje: data.choices[0].message, costo: data.usage.cost };
 }
 
@@ -1074,7 +1074,8 @@ async function conversar(req, env, url) {
     }
     for (const llamada of llamadas) {
       const nombre = llamada.function.name;
-      const args = JSON.parse(llamada.function.arguments);
+      let args = {};
+      try { args = JSON.parse(llamada.function.arguments || "{}") || {}; } catch { args = {}; }  // hay modelos que mandan el campo vacío
       let resultado;
       if (cerrar && nombre !== "escribir_primeras_notas") throw new Error("Falta nota");
       if (nombre === "escribir_primeras_notas" && llamadas.length === 1) {
@@ -1089,7 +1090,7 @@ async function conversar(req, env, url) {
         resultado = JSON.stringify({ ...i, saldo: (await conf(db, "ultimo_dia")) === dia ? Number(await conf(db,"saldo")) : disponible, limite });
       } else if (lecturas.some(t => t.function.name === nombre)) {
         resultado = String(await usar(env, db, 0, nombre, args));
-      } else throw new Error("Herramienta no disponible");
+      } else resultado = `En esta conversación no está la herramienta ${nombre}. Las que hay: ${tools.map((t) => t.function.name).join(", ")}.`;
       mensajes.push({ role: "tool", tool_call_id: llamada.id, content: resultado });
     }
     if (nota) break;
@@ -1279,8 +1280,11 @@ async function panel(req, env, url, partes) {
     try {
       const ejecutar = () => conversar(req, env, url);
       return await (req.method === "GET" ? ejecutar() : exclusivo(db, ejecutar));
-    } catch {
-      return json({ error: "No se pudo completar el turno. Revisá la conexión y el saldo antes de reintentar." }, 502);
+    } catch (e) {
+      // Que el error se pueda leer: queda en la casa (lo ve el informe y /admin/todo) y se muestra corto.
+      const detalle = String((e && e.message) || e).slice(0, 300);
+      await ponerConf(db, "ultimo_error_inicio", JSON.stringify({ fecha: ahora(), detalle })).catch(() => {});
+      return json({ error: "No se pudo completar el turno. Revisá la conexión y el saldo antes de reintentar.", detalle }, 502);
     }
   }
   if (partes[2] === "inicio" && req.method === "POST") {
