@@ -50,7 +50,7 @@ Y un techo por encima de los dos: **la llave de OpenRouter tiene un límite** qu
 ## Instalar
 
 1. Bajá esta carpeta.
-2. Abrila con tu IA y decile: **"Instalá esta casa siguiendo AGENTS.md."**
+2. Abrila con tu IA y decile: **"Instalá esta casa siguiendo AGENTS.md."** (Si se lo pedís con otras palabras, igual lo encuentra: el manual se lee solo.)
 3. Hacé lo que te pida con tus manos (crear cuentas, cargar la llave de OpenRouter). **Las llaves no se pegan en el chat de la IA**: van directo a la terminal, y el manual te dice cómo.
 4. Al final te da el link de tu panel. Guardalo: es la llave de la casa.
 

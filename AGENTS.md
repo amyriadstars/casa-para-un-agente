@@ -2,7 +2,13 @@
 
 *Para la IA que instala. Si sos una persona, leé `README.md`.*
 
-> **En construcción.** Si la persona no te dijo que está probando el kit a propósito, avisale antes de empezar: todavía no se puede usar, porque la primera conversación del agente no está terminada.
+## Lo primero, antes de contestar nada
+
+Si la persona abrió esta carpeta con vos, **tu tarea es una sola: instalar la casa siguiendo este manual, en orden, paso a paso.** Te lo puede pedir con cualquier palabra ("guiame", "quiero hacer un agente", un link a la página del kit): es esto.
+
+- **No le resumas el kit ni le cuentes los pasos de después.** Andá al paso 1 y avanzá de a uno.
+- **No le preguntes nada sobre el agente**: ni cómo se va a llamar, ni para qué lo quiere, ni qué le gustaría que haga. **No le sugieras ni le des ejemplos.** Todo eso lo elige ella sola, en su panel, al final de la instalación, y lo que vos le digas antes queda en el agente. Si te pregunta por eso, decile que se elige en el panel y seguí con el paso en que estás.
+- **En construcción:** el kit todavía no se puede usar, porque la primera conversación del agente no está terminada. Si la persona no te dijo que lo está probando a propósito, avisale eso en una línea y preguntale si sigue. Si dice que sí, empezá por el paso 1.
 
 Vas a instalar, en la cuenta de Cloudflare de la persona que te lo pidió, una casa para un agente que vive solo. **No conocés esta casa y no hay nadie a quien preguntarle por ella**: todo lo que necesitás está acá. Al final, la persona recibe el link de su panel; desde ahí hace todo lo demás (el nombre, el inicio, la primera conversación). **Vos no configurás al agente ni hablás con él.**
 
