@@ -1109,6 +1109,14 @@ export default {
       const hola = await tg("sendMessage", { chat_id: chat, text: "Listo: por acá te va a avisar la casa cuando el agente te escriba, y lo que contestes acá le llega a él." });
       return json({ ok: true, paso: "conectado", saludo: !!hola.ok, aviso_saludo: hola.ok ? "" : hola.description || "" });
     }
+    // ¿La llave de OpenRouter que tiene la casa anda? Pregunta por ella sin usarla para pensar y sin mostrarla.
+    if (partes[1] === "openrouter") {
+      if (!env.OPENROUTER_KEY) return json({ ok: false, error: "La casa no tiene el secreto OPENROUTER_KEY." });
+      const r = await fetch("https://openrouter.ai/api/v1/key", { headers: { authorization: `Bearer ${env.OPENROUTER_KEY}` } }).catch(() => null);
+      if (!r || !r.ok) return json({ ok: false, error: `OpenRouter no reconoce la llave de la casa (${r ? r.status : "sin conexión"}).` });
+      const d = ((await r.json().catch(() => ({}))).data) || {};
+      return json({ ok: true, etiqueta: d.label || "", limite: d.limit ?? null, usado: d.usage ?? null });
+    }
     // Para verificar sin escribirle al bot (lo que se le escribe le llega al agente): el registro técnico de
     // Telegram (getWebhookInfo) y un saludo de la casa, que va de la casa a la persona y no toca al agente.
     if (partes[1] === "telegram_estado" && req.method === "POST") {

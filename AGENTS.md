@@ -84,13 +84,17 @@ Si `secret put` dice que el worker no existe y ofrece crearlo, aceptá.
 2. En *Keys*, crear una llave nueva **con límite de gasto** (sugerido: 5 dólares). Ese límite es el techo de todo: si se toca, el agente no piensa hasta que lo suba.
 3. Copiar la llave, sin pegarla en ningún chat.
 
-Después, **que ella misma corra en su terminal**, en esta carpeta:
+Después, **que ella misma corra en su terminal** (no en la tuya: ahí no puede escribir), parada en esta carpeta:
 
 ```
-npx wrangler secret put OPENROUTER_KEY
+node instalar.mjs openrouter <el nombre>
 ```
 
-y pegue la llave cuando se la pida. **Vos no la ves ni la pedís.** Chequeo: `npx wrangler secret list` muestra `CASA_KEY`, `CHARLA_KEY` y `OPENROUTER_KEY`.
+Le pide la llave sin mostrarla, le dice cuántos caracteres recibió, **la prueba contra OpenRouter** (si la reconoce y qué límite tiene) y recién ahí la guarda en la casa. Tiene que terminar en `OK`. **Vos no la ves ni la pedís.**
+
+- Dale el comando entero, con la línea para pararse en la carpeta antes (en Windows: `Set-Location -LiteralPath '<la ruta de esta carpeta>'`).
+- **No le des `npx wrangler secret put` para que lo corra ella:** en Windows, PowerShell suele bloquear `npx` (*"la ejecución de scripts está deshabilitada"*), y aunque ande, muestra un solo asterisco y no dice si llegó la llave. `node` no tiene ese bloqueo.
+- Si dice `SIN LÍMITE`, que le ponga un límite a la llave en la página de llaves de OpenRouter antes de seguir.
 
 ### 6. Subir la casa — *vos*
 
@@ -104,14 +108,14 @@ Devuelve la dirección: `https://<el nombre>.<subdominio>.workers.dev`. Anotala.
 node instalar.mjs probar <el nombre> <la dirección>
 ```
 
-Tiene que dar cuatro `OK`: la casa contesta, el admin sin llave dice que no, el admin con llave contesta, y **el reloj está apagado**: la casa se instala dormida, y no se despierta hasta que la persona apruebe la primera nota. (Una casa recién subida puede tardar un minuto en contestar: si el primero da `MAL`, esperá y probá otra vez antes de anotarlo.)
+Tiene que dar cinco `OK`: la casa contesta, el admin sin llave dice que no, el admin con llave contesta, **el reloj está apagado** (la casa se instala dormida, y no se despierta hasta que la persona apruebe la primera nota) y **la llave de OpenRouter anda**, con su límite. (Una casa recién subida puede tardar un minuto en contestar: si el primero da `MAL`, esperá y probá otra vez antes de anotarlo.)
 
 ### 7. Telegram, para que el agente le pueda avisar — *la persona y vos, opcional*
 
 Sin esto, **el agente no tiene manera de hacerle llegar un mensaje a la persona**: lo que le escriba queda en el panel, y ella lo ve recién cuando lo abre. Explicáselo así y preguntale si lo quiere. Si no tiene Telegram o no lo quiere, salteá este paso: se puede hacer después.
 
 1. *La persona*, en Telegram: le escribe a `@BotFather`, manda `/newbot`, elige un nombre y un usuario para el bot. BotFather le da una llave (un texto largo con dos puntos en el medio). **No te la pega a vos.**
-2. *La persona*, en su terminal, en esta carpeta: `npx wrangler secret put TELEGRAM_TOKEN`, y pega la llave cuando se la pida.
+2. *La persona*, en su terminal, parada en esta carpeta: `node instalar.mjs telegram-llave <el nombre>`, y pega la llave cuando se la pida. La prueba contra Telegram (le dice el nombre del bot) y la guarda. Tiene que terminar en `OK`.
 3. *Vos*:
 
 ```
@@ -149,7 +153,7 @@ Mirá en qué estado está, en este orden, y seguí desde el primero que falte:
 | `npx wrangler d1 execute <database_name> --remote --command "SELECT v FROM config WHERE k = 'reloj'"` devuelve `apagado` (si da error de tabla, falta el esquema: la segunda mitad del paso 3) | 3 |
 | la carpeta `.casas/<el nombre>/` del usuario tiene las dos llaves | 4 |
 | `npx wrangler secret list` muestra las tres | 4 y 5 |
-| `node instalar.mjs probar …` da cuatro OK | 6 |
+| `node instalar.mjs probar …` da cinco OK | 6 |
 | si la persona quiso Telegram: le llegó el saludo del bot | 7 |
 
 ## Errores comunes

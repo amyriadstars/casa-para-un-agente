@@ -1,11 +1,23 @@
 // Ayuda para AGENTS.md. Anda igual en Windows, Mac y Linux (sólo necesita Node).
 //   node instalar.mjs llaves <nombre-de-la-casa>          → crea las dos llaves y las carga como secretos
-//   node instalar.mjs probar <nombre-de-la-casa> <dirección> → los tres chequeos del paso 6
+//   node instalar.mjs openrouter <nombre>      → lo corre la PERSONA: pide la llave sin mostrarla, la prueba y la carga
+//   node instalar.mjs telegram-llave <nombre>  → lo mismo con la llave del bot de Telegram
+//   node instalar.mjs probar <nombre-de-la-casa> <dirección> → los chequeos del paso 6
 import { randomBytes } from "node:crypto";
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
+
+import readline from "node:readline";
+
+// Pide algo sin mostrarlo en pantalla (para las llaves).
+function pedirOculto(pregunta) {
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: true });
+  let mostrarPregunta = true;
+  rl._writeToOutput = (s) => { if (mostrarPregunta) { rl.output.write(s); mostrarPregunta = false; } };
+  return new Promise((res) => rl.question(pregunta, (r) => { rl.close(); process.stdout.write("\n"); res(String(r).trim()); }));
+}
 
 const [cmd, nombre, direccion] = process.argv.slice(2);
 if (!nombre) { console.log("Uso: node instalar.mjs llaves <nombre>  |  node instalar.mjs probar <nombre> <dirección>"); process.exit(1); }
@@ -20,6 +32,27 @@ if (cmd === "llaves") {
     if (r.status !== 0) { console.log(`\nFALLÓ: ${secreto}. Pará y anotalo en NOTAS-DE-INSTALACION.md.`); process.exit(1); }
   }
   console.log(`\nListo: las dos llaves están en ${carpeta} y cargadas como secretos. No las muestres.`);
+} else if (cmd === "openrouter" || cmd === "telegram-llave") {
+  // Lo corre LA PERSONA en su terminal (la IA no ve la llave). Sin npx a mano: en Windows, PowerShell suele
+  // bloquear npx.ps1, y el prompt de wrangler muestra un solo asterisco y no dice si llegó algo.
+  const esOR = cmd === "openrouter";
+  const llave = await pedirOculto(esOR ? "Pegá la llave de OpenRouter y apretá Enter (no se va a ver): " : "Pegá la llave del bot de Telegram y apretá Enter (no se va a ver): ");
+  if (!llave) { console.log("MAL  No llegó nada. Volvé a correr el comando y pegá la llave."); process.exit(1); }
+  console.log(`Recibí ${llave.length} caracteres. La pruebo…`);
+  if (esOR) {
+    const r = await fetch("https://openrouter.ai/api/v1/key", { headers: { authorization: "Bearer " + llave } }).catch(() => null);
+    const j = r && r.ok ? await r.json().catch(() => ({})) : null;
+    if (!j) { console.log(`MAL  OpenRouter no la reconoce (${r ? r.status : "sin conexión"}). Fijate de haberla copiado entera y volvé a correr el comando.`); process.exit(1); }
+    const d = j.data || {};
+    console.log(`     OpenRouter la reconoce${d.label ? ` ("${d.label}")` : ""}. Límite: ${d.limit == null ? "SIN LÍMITE (conviene ponerle uno en la página de llaves)" : d.limit + " dólares"}.`);
+  } else {
+    const r = await fetch(`https://api.telegram.org/bot${llave}/getMe`).then((x) => x.json()).catch(() => ({}));
+    if (!r.ok) { console.log("MAL  Telegram no la reconoce. Fijate de haberla copiado entera (tiene dos puntos en el medio) y volvé a correr el comando."); process.exit(1); }
+    console.log(`     Telegram la reconoce: es el bot @${r.result.username}.`);
+  }
+  const s = spawnSync("npx", ["wrangler", "secret", "put", esOR ? "OPENROUTER_KEY" : "TELEGRAM_TOKEN"], { input: llave, stdio: ["pipe", "ignore", "pipe"], shell: true });
+  if (s.status !== 0) { console.log("MAL  No se pudo guardar en la casa: " + String(s.stderr || "").slice(-300)); process.exit(1); }
+  console.log("OK   Guardada en la casa. Ya le podés decir a tu IA que seguís.");
 } else if (cmd === "probar") {
   if (!direccion) { console.log("Falta la dirección (https://...workers.dev)."); process.exit(1); }
   const base = direccion.replace(/\/$/, "");
@@ -35,6 +68,8 @@ if (cmd === "llaves") {
   const reloj = t && (t.config.find((c) => c.k === "reloj") || {}).v;
   chequeo(r3.ok, "el admin con llave contesta");
   chequeo(reloj === "apagado", `el reloj está apagado (dice: ${reloj})`);
+  const r4 = await fetch(base + "/admin/openrouter", { headers: { authorization: "Bearer " + llave } }).then((x) => x.json()).catch(() => ({}));
+  chequeo(!!r4.ok, r4.ok ? `la llave de OpenRouter anda${r4.etiqueta ? ` ("${r4.etiqueta}")` : ""}, límite: ${r4.limite == null ? "SIN LÍMITE (que la persona le ponga uno)" : r4.limite + " dólares"}` : `la llave de OpenRouter: ${r4.error || "no se pudo mirar"}`);
   console.log(bien ? "\nTodo bien." : "\nAlgo salió mal. Pará y anotalo en NOTAS-DE-INSTALACION.md.");
   process.exit(bien ? 0 : 1);
 } else if (cmd === "telegram-estado") {
