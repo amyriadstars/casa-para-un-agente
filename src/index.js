@@ -1206,6 +1206,8 @@ async function datosCasa(env) {
     notas: await leer("SELECT * FROM notas_viejas ORDER BY id DESC"),
     registros: await leer("SELECT * FROM registros ORDER BY id DESC"),
     diario: await leer("SELECT * FROM diario ORDER BY id DESC"),
+    persona: inicio.persona || "",
+    nombres_persona: await leer("SELECT * FROM nombres_persona ORDER BY id DESC"),
     nombres: await leer("SELECT * FROM nombres ORDER BY id DESC"),
     modelo: c.modelo, modelos: MODELOS,
     cambios_modelo: await leer("SELECT * FROM cambios_modelo ORDER BY id DESC"),
@@ -1221,6 +1223,24 @@ async function accionCasa(env, b) {
   if (estado === "cerrada" || estado === "cerrando") return json({ error: "Casa cerrada o en cierre." },409);
   const cambios = [];
   switch (b?.accion) {
+    case "persona": {
+      const nuevo = typeof b.persona === "string" ? b.persona.trim() : "";
+      if (!nuevo || nuevo.length > 60 || /[\u0000-\u001f\u007f\u2028\u2029]/u.test(b.persona))
+        return json({ error: "Escribí tu nombre en una sola línea, hasta 60 caracteres." },400);
+      const inicio = JSON.parse(await conf(db,"inicio"));
+      const anterior = inicio.persona || "";
+      if (nuevo === anterior) break;
+      if (b.anterior !== anterior)
+        return json({ error: "Tu nombre cambió en otra pestaña. Recargá la página." },409);
+      inicio.persona = nuevo;
+      cambios.push(
+        db.prepare("INSERT INTO nombres_persona(fecha,anterior,nuevo) VALUES (?,?,?)").bind(ahora(),anterior,nuevo),
+        guardar(db,"inicio",JSON.stringify(inicio)),
+        avisoCasa(db,"La persona responsable cambió cómo quiere que la llames: antes " +
+          (anterior || "sin nombre indicado") + ", ahora " + nuevo + ".")
+      );
+      break;
+    }
     case "ajustes": {
       const inicio = JSON.parse(await conf(db,"inicio"));
       if (!b.valores || typeof b.valores !== "object" || Object.keys(b.valores).some(k => !CAMPOS_CASA.includes(k)) ||
@@ -1580,7 +1600,7 @@ export default {
     }
     if (partes[1] === "todo") {
       const t = {};
-      for (const tabla of ["config", "registros", "mensajes", "despertares", "pasos", "pedidos", "charla", "llegada", "diario", "nombres", "propositos", "cambios_modelo"]) t[tabla] = (await db.prepare(`SELECT * FROM ${tabla}`).all()).results;
+      for (const tabla of ["config", "registros", "mensajes", "despertares", "pasos", "pedidos", "charla", "llegada", "diario", "nombres", "nombres_persona", "propositos", "cambios_modelo"]) t[tabla] = (await db.prepare(`SELECT * FROM ${tabla}`).all()).results;
       t.config = t.config.filter((c) => !["alias", "telegram_secret"].includes(c.k));  // ni las casillas reales ni el secreto de Telegram salen de la casa
       return json(t);
     }

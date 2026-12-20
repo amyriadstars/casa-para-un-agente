@@ -91,3 +91,7 @@ CREATE TABLE IF NOT EXISTS cambios_modelo (
   fecha TEXT, despertar INTEGER
 );
 CREATE UNIQUE INDEX IF NOT EXISTS modelo_pendiente ON cambios_modelo(estado) WHERE estado='pendiente';
+
+CREATE TABLE IF NOT EXISTS nombres_persona (
+  id INTEGER PRIMARY KEY, fecha TEXT NOT NULL, anterior TEXT NOT NULL, nuevo TEXT NOT NULL
+);
