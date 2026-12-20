@@ -372,7 +372,9 @@ async function usar(env, db, despertar, nombre, a) {
       if (texto.length > 3500) return `Es largo (${texto.length} caracteres); van hasta 3500. Si es más, dejalo en un registro y avisale que está ahí.`;
       const n = (await db.prepare("SELECT COUNT(*) AS n FROM mensajes WHERE direccion = 'sale' AND para LIKE 'responsable (%' AND para <> 'responsable (telegram, casa)' AND creado >= ?").bind(inicioDelDia()).first()).n;
       if (n >= TOPE_TELEGRAM) return `Ya le escribiste ${TOPE_TELEGRAM} veces hoy. Se renueva ${cuandoSeRenueva()}.`;
-      await db.prepare("INSERT INTO charla (creado, quien, texto) VALUES (?,?,?)").bind(ahora(), "el", texto).run();
+      await db.batch([db.prepare(vinculos),
+        db.prepare("INSERT INTO charla (creado, quien, texto) VALUES (?,?,?)").bind(ahora(), "el", texto),
+        vincular(db, despertar)]);
       let porTelegram = false, problema = "";
       if (await telegramListo(env, db)) {
         const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: await conf(db, "telegram_chat"), text: texto }) }).catch(() => null);
@@ -637,9 +639,10 @@ async function despertar(env, motivo) {
   const regs = (await db.prepare("SELECT COUNT(*) AS n FROM registros").first()).n;
   const asig = parseFloat(await conf(db, "asignacion"));
   // y "te escribí ayer". Se le dice cuándo fue el anterior, en horas y en días.
-  const anterior = await db.prepare("SELECT inicio FROM despertares WHERE id < ? ORDER BY id DESC LIMIT 1").bind(id).first();
+  const anterior = await db.prepare(`SELECT MAX(inicio) AS inicio, COUNT(*) AS cantidad
+    FROM despertares WHERE id < ? AND motivo NOT IN ('charla','pausa') AND pasos > 0`).bind(id).first();
   let cuandoAnterior = "Es tu primer despertar.";
-  if (anterior) {
+  if (anterior.inicio) {
     const horas = (Date.now() - new Date(anterior.inicio).getTime()) / 3600000;
     const diaDe = (iso) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" });
     const dias = Math.round((new Date(hoy()) - new Date(diaDe(anterior.inicio))) / 86400000);
@@ -653,8 +656,7 @@ async function despertar(env, motivo) {
   const reloj =
     (motivo === "cierre" ? "La persona decidió cerrar la casa. Este es tu último despertar. Tus registros se conservan.\n" : "") +
     `[${motivo}] ${fechaLarga()} (hora de Buenos Aires).\n` +
-    // cuenta todas las veces que te arrancó, también las conversaciones del panel y las que no arrancaron por falta de saldo.
-    `Este es tu despertar número ${id} en la casa (cuenta todas las veces que la casa te arrancó, también las conversaciones del panel y las que no arrancaron por falta de saldo).\n` +
+    `Este es tu despertar número ${anterior.cantidad + 1} en la casa.\n` +
     `${cuandoAnterior}\n` +
     (sinReloj ? `Tu reloj está apagado: no te despertás solo.${motivo === "mensaje" ? " Esta vez te despertó un mensaje." : ""}\n` : "") +
     (novedades ? `Novedades de la casa desde la última vez: ${novedades}\n` : "") +
@@ -781,6 +783,13 @@ function sinHora(texto) {
   return texto.replace(marca, "").trim() || texto.trim();
 }
 
+// La tabla se crea también en casas instaladas antes de que se guardara este vínculo.
+const vinculos = "CREATE TABLE IF NOT EXISTS respuestas_panel (mensaje INTEGER PRIMARY KEY, despertar INTEGER NOT NULL)";
+function vincular(db, id) {
+  // En el mismo lote que el INSERT, sin intercalar escrituras de otras conversaciones.
+  return db.prepare("INSERT INTO respuestas_panel(mensaje,despertar) SELECT MAX(id),? FROM charla").bind(id);
+}
+
 async function charlar(env, texto, imagen, turno) {
   const db = env.DB;
   // así que va directo, sin descripción intermedia. Queda guardada como las suyas, para que pueda volver a mirarla.
@@ -823,7 +832,7 @@ async function charlar(env, texto, imagen, turno) {
   if (pasos) await recibidas(db, noticias);
   const respuesta = sinHora(final || "") || "(no contestó)";
   if (!falloModelo) {
-    await db.batch([entrada, db.prepare("INSERT INTO charla (creado, quien, texto) VALUES (?,?,?)").bind(ahora(), "el", respuesta), marca]);
+    await db.batch([db.prepare(vinculos), entrada, db.prepare("INSERT INTO charla (creado, quien, texto) VALUES (?,?,?)").bind(ahora(), "el", respuesta), vincular(db, id), marca]);
   }
   await db.prepare("UPDATE despertares SET fin = ?, pasos = ?, costo = ?, final = ? WHERE id = ?").bind(ahora(), pasos, costo, respuesta.slice(0, 20000), id).run();
   return falloModelo ? null : respuesta;
@@ -1192,6 +1201,40 @@ function avisoCasa(db, texto) {
     ON CONFLICT(k) DO UPDATE SET v=trim(config.v || char(10) || excluded.v)`).bind(texto);
 }
 
+function etiquetaPaso({herramienta, salida}) {
+  if (herramienta === "escribir_registro") {
+    const n = /^Guardado como registro #([0-9]+)\.$/.exec(salida);
+    return n ? "Escribió el registro #" + n[1] : "No se guardó el registro";
+  }
+  if (herramienta === "escribir_diario")
+    return salida === "Entrada guardada." ? "Escribió en el diario" : "No se guardó la entrada";
+  if (herramienta === "fijar_nota")
+    return salida?.startsWith("Nota fija guardada.") ? "Actualizó la nota" :
+      salida === "Nota fija borrada." ? "Borró la nota" : "No se actualizó la nota";
+  if (herramienta === "decidir_modelo") return salida?.startsWith("Cambio de modelo aceptado:") ? "Aceptó el cambio de modelo" :
+    salida?.startsWith("Cambio de modelo rechazado:") ? "Rechazó el cambio de modelo" : "No cambió el modelo";
+  if (salida === "Herramienta desactivada.") return herramienta + " (desactivada)";
+  return "Llamó a " + herramienta;
+}
+
+async function charlaPanel(db, leer) {
+  const existe = await db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='respuestas_panel'").first();
+  const porTurno = new Map();
+  if (existe) {
+    const filas = await leer(`SELECT p.despertar,p.herramienta,substr(p.salida,1,100) AS salida FROM pasos p
+      WHERE p.herramienta IS NOT NULL AND p.despertar IN (SELECT despertar FROM respuestas_panel) ORDER BY p.id`);
+    for (const p of filas) {
+      if (!porTurno.has(p.despertar)) porTurno.set(p.despertar, []);
+      porTurno.get(p.despertar).push(etiquetaPaso(p));
+    }
+  }
+  const hilo = await leer(existe ? `SELECT c.*,r.despertar FROM charla c
+    LEFT JOIN respuestas_panel r ON r.mensaje=c.id ORDER BY c.id` : "SELECT * FROM charla ORDER BY id");
+  return hilo.map(m => m.quien !== "el" ? m : {
+    ...m, texto: sinHora(m.texto), herramientas: m.despertar ? porTurno.get(m.despertar) || [] : null
+  });
+}
+
 async function datosCasa(env) {
   const db = env.DB;
   const leer = async sql => (await db.prepare(sql).all()).results;
@@ -1211,8 +1254,7 @@ async function datosCasa(env) {
   return { estado, ajustes, informe, nombre: c.nombre, punta: inicio.punta, trabajo: inicio.trabajo,
     proximo: c.sin_reloj === "1" ? null : c.proximo, saldo: Number(c.saldo), nota: c.nota_fija,
     gasto: Number(c.gasto_casa), disponible: { navegador: !!env.BROWSER, mirar_imagenes: !!env.AI },
-    charla: (await leer("SELECT * FROM charla ORDER BY id")).map(m =>
-      m.quien === "el" ? { ...m, texto: sinHora(m.texto) } : m),
+    charla: await charlaPanel(db, leer),
     notas: await leer("SELECT * FROM notas_viejas ORDER BY id DESC"),
     registros: await leer("SELECT * FROM registros ORDER BY id DESC"),
     diario: await leer("SELECT * FROM diario ORDER BY id DESC"),

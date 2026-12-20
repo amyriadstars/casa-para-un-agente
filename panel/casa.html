@@ -33,7 +33,9 @@
   <section id="estado">
     <div class="caja"><h2>Cómo está</h2><p id="saldo"></p><p id="proximo"></p></div>
     <div class="caja"><h2>Pedidos de presupuesto</h2><div id="pedidos"></div></div>
-    <div class="caja"><h2>Despertares</h2><div id="despertares"></div></div>
+    <div class="caja"><h2 id="nDespertares">Despertares</h2><div id="despertares"></div></div>
+    <div class="caja"><h2 id="nCharlas">Turnos de charla</h2><div id="turnosChat"></div></div>
+    <div class="caja"><h2>Pausas e intentos sin pasos</h2><div id="omitidos"></div></div>
     <div class="caja"><h2>Si algo falla</h2>
       <p>El informe incluye ajustes y errores recientes. Podés compartirlo con la IA que instaló la casa.</p>
       <button class="boton sec" id="copiar">Copiar informe</button>
@@ -152,11 +154,11 @@ const accion = datos => ejecutar(async () => {
   await consultar("/panel/api/casa",datos);
   return "Guardado.";
 });
-function lista(id, dibujar) {
+function lista(id, dibujar, filas=casa[id]) {
   const contenedor=$(id==="diario"?"entradas":id);
   contenedor.replaceChildren();
-  casa[id].forEach(x=>dibujar(contenedor,x));
-  if (!casa[id].length) contenedor.textContent="Todavía no hay entradas.";
+  filas.forEach(x=>dibujar(contenedor,x));
+  if (!filas.length) contenedor.textContent="Todavía no hay entradas.";
 }
 function detalle(padre,titulo,texto) {
   const d=elemento(padre,"details");
@@ -191,12 +193,25 @@ function pintar() {
     burbuja.className="msg "+(propio?"hu":"ag");
     elemento(burbuja,"div",(propio?"Vos":casa.nombre)+" · "+fecha(m.creado)).className="quien";
     burbuja.append(m.texto);
+    if (m.quien==="el" && m.herramientas!==undefined) {
+      const resumen=m.herramientas===null?"Sin datos de herramientas para este mensaje":
+        m.herramientas.length?"En este turno · "+m.herramientas.join(" · "):"Sin llamadas a herramientas";
+      elemento(burbuja,"div",resumen).className="quien";
+    }
   }
   $("hilo").scrollTop=$("hilo").scrollHeight;
   lista("notas",(p,x)=>detalle(p,"Versión hasta "+fecha(x.hasta),x.texto));
   lista("registros",(p,x)=>detalle(p,fecha(x.creado)+" · "+x.titulo,x.texto));
   lista("diario",(p,x)=>detalle(p,fecha(x.creado),x.texto));
-  lista("despertares",(p,x)=>detalle(p,fecha(x.inicio)+" · "+(x.motivo==="pausa"?x.final:x.motivo)+" · "+usd(x.costo),x.final || "En curso"));
+  const activos=casa.despertares.filter(x=>x.pasos>0 && x.motivo!=="pausa");
+  const despertares=activos.filter(x=>x.motivo!=="charla");
+  const charlas=activos.filter(x=>x.motivo==="charla");
+  $("nDespertares").textContent="Despertares ("+despertares.length+")";
+  $("nCharlas").textContent="Turnos de charla ("+charlas.length+")";
+  const actividad=(p,x)=>detalle(p,fecha(x.inicio)+" · "+x.motivo+" · "+usd(x.costo),x.final || "En curso");
+  lista("despertares",actividad,despertares);
+  lista("turnosChat",actividad,charlas);
+  lista("omitidos",actividad,casa.despertares.filter(x=>!x.pasos || x.motivo==="pausa"));
   $("persona").value=casa.persona;
   $("persona").disabled=cerrada;
   $("miNombre").querySelector("button").disabled=cerrada;
