@@ -66,7 +66,7 @@
       <form id="proponer">
         <label for="modelo">Proponer otro modelo</label>
         <select id="modelo" required></select>
-        <p class="ayuda">El agente puede aceptar o rechazar al despertar. Hasta que acepte, sigue con el modelo actual.</p>
+        <p class="ayuda">El agente puede aceptar o rechazar en la charla o al despertar. Si acepta, el nuevo modelo se usa desde el próximo turno.</p>
         <button class="boton">Enviar propuesta</button>
       </form>
       <div id="cambios_modelo"></div>
@@ -144,7 +144,7 @@ async function ejecutar(tarea) {
     const aviso = await tarea();
     casa=await consultar("/panel/api/casa");
     pintar();
-    $("aviso").textContent=aviso || "";
+    $("aviso").textContent=typeof aviso==="function" ? aviso() : aviso || "";
   } catch(e) { $("aviso").textContent=e.message; }
   finally { ocupado=false; }
 }
@@ -232,13 +232,39 @@ $("mensaje").addEventListener("keydown", e => {
   e.preventDefault();
   if (!e.repeat && e.currentTarget.value.trim()) e.currentTarget.form.requestSubmit();
 });
-$("enviar").onsubmit=e=>{
+let intento;
+$("enviar").onsubmit=async e=>{
   e.preventDefault();
-  ejecutar(async()=>{
-    const r=await consultar("/charla",{texto:$("mensaje").value});
-    $("mensaje").value="";
-    return r.respuesta?.startsWith("[la casa]") ? r.respuesta : "";
+  const campo=$("mensaje"), texto=campo.value, hilo=$("hilo");
+  if (ocupado || !texto.trim()) return;
+  if (intento?.texto!==texto) intento={texto, turno:crypto.randomUUID()};
+  const propuesta=casa.cambios_modelo.find(x=>x.estado==="pendiente");
+  const propio=elemento(hilo,"div",texto);
+  propio.className="msg hu";
+  const espera=elemento(hilo,"div","Pensando…");
+  espera.className="msg ag";
+  hilo.scrollTop=hilo.scrollHeight;
+  campo.value="";
+  campo.disabled=$("enviar").querySelector("button").disabled=true;
+  await ejecutar(async()=>{
+    const r=await consultar("/charla",intento);
+    intento=null;
+    espera.textContent=r.respuesta;
+    return ()=>{
+      const cambio=propuesta && casa.cambios_modelo.find(x=>x.id===propuesta.id);
+      if (cambio && cambio.estado!=="pendiente")
+        return "Cambio de modelo "+cambio.estado+". Modelo para el próximo turno: "+casa.modelo;
+      return r.respuesta?.startsWith("[la casa]") ? r.respuesta : "";
+    };
   });
+  campo.disabled=$("enviar").querySelector("button").disabled=false;
+  if (intento) {
+    propio.remove();
+    espera.remove();
+    campo.value=texto;
+    $("aviso").textContent+=" Conservamos tu texto. Podés reintentar con Enter.";
+  }
+  if (!campo.closest("[hidden]")) campo.focus();
 };
 $("proponer").onsubmit=e=>{
   e.preventDefault();

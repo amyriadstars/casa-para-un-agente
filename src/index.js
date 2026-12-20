@@ -591,9 +591,9 @@ function modeloPendiente(db) {
 async function novedadesPara(db, turno) {
   const noticias = await conf(db, "novedades") || "";
   const pendiente = await modeloPendiente(db);
-  const propuesta = pendiente
+  const propuesta = turno && pendiente
     ? "La persona propone cambiar el modelo de " + pendiente.anterior + " a " + pendiente.propuesto +
-      " (propuesta " + pendiente.id + "). " + (turno ? "Podés aceptar o rechazar con decidir_modelo." : "La decisión se toma en un despertar.")
+      " (propuesta " + pendiente.id + "). Podés aceptar o rechazar con decidir_modelo."
     : "";
   return { noticias, texto: [noticias, propuesta].filter(Boolean).join("\n") };
 }
@@ -713,12 +713,12 @@ async function herramientasActivas(env, db) {
 async function pensar(env, db, id, mensajes, { pagaCasa, maxPasos, pagaLectura = false, motivo = "charla" }) {
   const tools = (await herramientasActivas(env, db)).filter(t =>
     motivo !== "cierre" || !["proximo_despertar","pedir_mas","proponer_proposito"].includes(t.function.name));
-  const pendiente = motivo === "charla" || motivo === "cierre" ? null : await modeloPendiente(db);
+  const pendiente = motivo === "cierre" ? null : await modeloPendiente(db);
   if (pendiente) tools.push(fn("decidir_modelo", "Aceptá o rechazá la propuesta pendiente de cambio de modelo.",
     { id: { type: "integer" }, aceptar: { type: "boolean" } }, ["id","aceptar"]));
   const modelo = await conf(db, "modelo");
   let saldo = parseFloat(await conf(db, "saldo"));
-  let pasos = 0, costo = 0, final = "";
+  let pasos = 0, costo = 0, final = "", falloModelo = false;
   while (pasos < maxPasos) {
     if (!pagaCasa && saldo <= 0) { final = final || "(se terminó el saldo en el medio)"; break; }
     if (pagaCasa && await casaEnTope(db)) {
@@ -733,6 +733,7 @@ async function pensar(env, db, id, mensajes, { pagaCasa, maxPasos, pagaLectura =
     });
     const res = await r.json();
     if (!r.ok || !res.choices) {
+      falloModelo = true;
       final = `(error del modelo: ${r.status} ${JSON.stringify(res.error || res).slice(0, 300)})`;
       break;
     }
@@ -770,7 +771,7 @@ async function pensar(env, db, id, mensajes, { pagaCasa, maxPasos, pagaLectura =
       mensajes.push({ role: "tool", tool_call_id: tc.id, content: String(salida) });
     }
   }
-  return { pasos, costo, final };
+  return { pasos, costo, final, falloModelo };
 }
 
 // y puede usar sus herramientas en el medio. La paga la casa.
@@ -780,7 +781,7 @@ function sinHora(texto) {
   return texto.replace(marca, "").trim() || texto.trim();
 }
 
-async function charlar(env, texto, imagen) {
+async function charlar(env, texto, imagen, turno) {
   const db = env.DB;
   // así que va directo, sin descripción intermedia. Queda guardada como las suyas, para que pueda volver a mirarla.
   let dataUrl = null;
@@ -790,17 +791,24 @@ async function charlar(env, texto, imagen) {
     await db.prepare("INSERT INTO imagenes (id, creado, descripcion, datos) VALUES (?,?,?,?)").bind(id, ahora(), "De la persona responsable, por la conversación", imagen.split(",")[1]).run();
     texto = (texto ? texto + "\n\n" : "") + `[Te mandaron una imagen por la conversación. Queda en ${await urlCasa(db)}/imagen/${id}; la podés volver a mirar con mirar_imagen.]`;
   }
-  await db.prepare("INSERT INTO charla (creado, quien, texto) VALUES (?,?,?)").bind(ahora(), "responsable", texto).run();
+  const creado = ahora();
+  const entrada = db.prepare("INSERT INTO charla (creado, quien, texto) VALUES (?,?,?)").bind(creado, "responsable", texto);
+  // Si se perdió la respuesta HTTP, un reintento inmediato recupera el turno ya guardado.
+  const marca = guardar(db, "ultimo_turno_panel", turno);
   const pagaCasa = !(await casaEnTope(db));
   if (!pagaCasa) {
     await acreditar(db);
-    if (Number(await conf(db,"saldo")) <= 0) return "[la casa] Sin saldo para responder. Tu mensaje quedó guardado.";
+    if (Number(await conf(db,"saldo")) <= 0) {
+      await db.batch([entrada, marca]);
+      return "[la casa] Sin saldo para responder. Tu mensaje quedó guardado.";
+    }
   }
   const modelo = await conf(db, "modelo");
   const d = await db.prepare("INSERT INTO despertares (inicio, motivo, modelo) VALUES (?,?,?)").bind(ahora(), "charla", modelo).run();
   const id = d.meta.last_row_id;
-  const { noticias, texto: novedades } = await novedadesPara(db, false);
-  const hist = (await db.prepare("SELECT * FROM (SELECT * FROM charla ORDER BY id DESC LIMIT 40) ORDER BY id").all()).results;
+  const { noticias, texto: novedades } = await novedadesPara(db, true);
+  const hist = (await db.prepare("SELECT * FROM (SELECT * FROM charla ORDER BY id DESC LIMIT 39) ORDER BY id").all()).results;
+  hist.push({ creado, quien: "responsable", texto });
   const nota = await conf(db, "nota_fija");
   const mensajes = [{
     role: "system",
@@ -811,12 +819,14 @@ async function charlar(env, texto, imagen) {
     const ultimo = mensajes[mensajes.length - 1];
     ultimo.content = [{ type: "text", text: ultimo.content }, { type: "image_url", image_url: { url: dataUrl } }];
   }
-  const { pasos, costo, final } = await pensar(env, db, id, mensajes, { pagaCasa, maxPasos: 10 });
+  const { pasos, costo, final, falloModelo } = await pensar(env, db, id, mensajes, { pagaCasa, maxPasos: 10 });
   if (pasos) await recibidas(db, noticias);
   const respuesta = sinHora(final || "") || "(no contestó)";
-  await db.prepare("INSERT INTO charla (creado, quien, texto) VALUES (?,?,?)").bind(ahora(), "el", respuesta).run();
+  if (!falloModelo) {
+    await db.batch([entrada, db.prepare("INSERT INTO charla (creado, quien, texto) VALUES (?,?,?)").bind(ahora(), "el", respuesta), marca]);
+  }
   await db.prepare("UPDATE despertares SET fin = ?, pasos = ?, costo = ?, final = ? WHERE id = ?").bind(ahora(), pasos, costo, respuesta.slice(0, 20000), id).run();
-  return respuesta;
+  return falloModelo ? null : respuesta;
 }
 
 async function paginaVentana(db, token) {
@@ -1330,14 +1340,14 @@ async function latido(env) {
 }
 
 function pasoLocal(tools, paso, motivo, pendiente, aceptar) {
-  const acciones = [
+  const acciones = motivo === "charla" ? [] : [
     ["escribir_diario",{texto:"Entrada de prueba"}],
     ["cambiar_nombre",{nombre:"Ensayo"}],
     ["proponer_proposito",{texto:"Explorar la casa de prueba"}],
     ["escribir_registro",{titulo:"Prueba",texto:"Registro local"}]
   ];
   if (pendiente) acciones.push(["decidir_modelo",{id:pendiente.id, aceptar}]);
-  const llamadas = paso || motivo === "charla" || motivo === "cierre" ? [] :
+  const llamadas = paso || motivo === "cierre" ? [] :
     acciones.filter(([nombre]) => tools.some(t => t.function.name === nombre))
       .map(([name,args],i) => ({ id:"local"+i, type:"function", function:{name,arguments:JSON.stringify(args)} }));
   const mensaje = llamadas.length ? {tool_calls:llamadas} : {content:motivo === "cierre" ? "Último despertar de prueba." : "[19/12/2026, 10:48 p. m.] Respuesta local de prueba."};
@@ -1551,7 +1561,13 @@ export default {
         if (!t && !b.imagen) return json({ error: "vacío" }, 400);
         return exclusivo(env.DB, async () => {
           if (["cerrada","cerrando"].includes(await conf(env.DB,"estado_casa"))) return json({error:"Casa cerrada."},409);
-          return json({ respuesta: await charlar(env, t, b.imagen) });
+          const turno = typeof b.turno === "string" && /^[a-f0-9-]{36}$/.test(b.turno) ? b.turno : "";
+          if (turno && turno === await conf(env.DB, "ultimo_turno_panel")) {
+            const ultima = await env.DB.prepare("SELECT quien,texto FROM charla ORDER BY id DESC LIMIT 1").first();
+            return json({ respuesta: ultima?.quien === "el" ? ultima.texto : "[la casa] Tu mensaje quedó guardado." });
+          }
+          const respuesta = await charlar(env, t, b.imagen, turno);
+          return respuesta === null ? json({error:"Falló el modelo. Podés reintentar."},502) : json({respuesta});
         });
       }
       const filas = (await env.DB.prepare("SELECT * FROM (SELECT * FROM charla ORDER BY id DESC LIMIT 200) ORDER BY id").all()).results;

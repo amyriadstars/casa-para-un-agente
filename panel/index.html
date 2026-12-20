@@ -211,11 +211,9 @@
   }
   let vista = null;
   let ocupado = false;
-  function mostrar(v) {
-    vista = v;
-    const iniciada = v.turnos > 0;
+  function pintarHistoria(charla) {
     $("historia").replaceChildren();
-    for (const m of v.charla) {
+    for (const m of charla) {
       const bloque = document.createElement("div");
       bloque.className = m.quien === "persona" ? "msg hu" : "msg ag";
       const quien = document.createElement("div");
@@ -224,6 +222,11 @@
       bloque.append(quien, m.texto);
       $("historia").append(bloque);
     }
+  }
+  function mostrar(v) {
+    vista = v;
+    const iniciada = v.turnos > 0;
+    pintarHistoria(v.charla);
     $("puerta").textContent = iniciada ? "" : "Empieza el agente. La charla usa primero lo que cubre la casa y después el presupuesto del agente. Al empezar se guardan los datos de inicio.";
     document.querySelector('[data-p="nota"]').disabled = !v.nota;
     $("iniciar").hidden = iniciada;
@@ -243,12 +246,19 @@
     if (ocupado || !vista) return;
     ocupado = true;
     $("avisoTurno").textContent = accion === "aprobar" ? "Abriendo la casa…" : "Esperando la respuesta…";
+    const texto = campo && $(campo).value;
+    if (accion === "responder") {
+      $("texto").value = "";
+      pintarHistoria([...vista.charla, { quien: "persona", texto }, { quien: "agente", texto: "Pensando…" }]);
+      $("historia").scrollTop = $("historia").scrollHeight;
+      $("avisoTurno").textContent = "";
+    }
     const botones = [...document.querySelectorAll("button:not(:disabled), textarea:not(:disabled)")];
     botones.forEach(b => b.disabled = true);
     try {
       const r = await api("conversacion", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ accion, revision: vista.revision, texto: campo ? $(campo).value : undefined })
+        body: JSON.stringify({ accion, revision: vista.revision, texto })
       });
       if (!r.ok) throw new Error((r.j.error || "No se pudo guardar el turno.") + (r.j.detalle ? " (Detalle: " + r.j.detalle + ")" : ""));
       if (r.j.cerrado) { location.replace("/panel?k=" + encodeURIComponent(K)); return; }
@@ -257,7 +267,8 @@
       vista = r.j;
       ir(vista.nota ? "nota" : "charla");
     } catch (error) {
-      $("avisoTurno").textContent = error.message;
+      if (campo) $(campo).value = texto;
+      $("avisoTurno").textContent = error.message + (campo ? " Conservamos tu texto para reintentar." : "");
     } finally {
       ocupado = false;
       botones.forEach(b => b.disabled = false);
