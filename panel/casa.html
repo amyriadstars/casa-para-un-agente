@@ -43,9 +43,22 @@
     </div>
   </section>
   <section id="escribe">
-    <div class="caja"><h2>Su nota</h2><p id="nota"></p><div id="notas"></div></div>
-    <div class="caja"><h2>Registros</h2><div id="registros"></div></div>
-    <div class="caja"><h2>Diario</h2><div id="entradas"></div></div>
+    <div class="caja">
+      <div role="group" aria-label="Escritos">
+        <button class="boton" aria-pressed="true" aria-controls="verNota">Nota</button>
+        <button class="boton sec" aria-pressed="false" aria-controls="verRegistros">Registros</button>
+        <button class="boton sec" aria-pressed="false" aria-controls="verDiario">Diario</button>
+      </div>
+      <div id="verNota"><p class="quien" id="fechaNota"></p><p id="nota"></p><h3>Versiones anteriores</h3><div id="notas"></div></div>
+      <div id="verRegistros" hidden><label>Buscar en título y texto<input type="text" id="buscarRegistros"></label><div id="registros"></div></div>
+      <div id="verDiario" hidden><label>Buscar en el diario<input type="text" id="buscarDiario"></label><div id="entradas"></div></div>
+    </div>
+    <div class="caja">
+      <h2>Descargar todos los escritos</h2>
+      <p class="ayuda">Incluye la nota y sus versiones, los registros y el diario completos, incluso con una búsqueda activa. Guardá el archivo en un lugar privado.</p>
+      <button class="boton sec" id="txt">Texto (.txt)</button><button class="boton sec" id="json">JSON</button>
+      <div id="errorArchivo" role="status"></div>
+    </div>
   </section>
   <section id="condiciones">
     <div class="caja">
@@ -154,6 +167,55 @@ const accion = datos => ejecutar(async () => {
   await consultar("/panel/api/casa",datos);
   return "Guardado.";
 });
+const solapas=document.querySelectorAll("#escribe [aria-controls]");
+for (const tab of solapas) tab.onclick=()=>{
+  for (const b of solapas) {
+    b.classList.toggle("sec",b!==tab);
+    b.setAttribute("aria-pressed",String(b===tab));
+    $(b.getAttribute("aria-controls")).hidden=b!==tab;
+  }
+};
+const normalizar=t=>t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+function buscar(id,campo) {
+  if (!casa) return;
+  const q=normalizar($(campo).value.trim());
+  const filas=casa[id].filter(x=>!q || normalizar((x.titulo || "")+" "+x.texto).includes(q));
+  lista(id,(p,x)=>detalle(p,fecha(x.creado)+(x.titulo?" · #"+x.id+" · "+x.titulo:""),x.texto),filas);
+  if (q && !filas.length) $(id==="diario"?"entradas":id).textContent="Sin coincidencias.";
+}
+$("buscarRegistros").oninput=()=>buscar("registros","buscarRegistros");
+$("buscarDiario").oninput=()=>buscar("diario","buscarDiario");
+
+function escritos(c) {
+  return {
+    nota:{creado:c.fechaNota,texto:c.nota || ""},
+    versiones:c.notas.map(({creado,hasta,texto})=>({creado,hasta,texto})),
+    registros:c.registros.map(({id,creado,titulo,texto})=>({id,creado,titulo,texto})),
+    diario:c.diario.map(({creado,texto})=>({creado,texto}))
+  };
+}
+function legible(e) {
+  const fechaDe=x=>x.creado || "Sin fecha";
+  return ["NOTA ACTUAL · "+fechaDe(e.nota),e.nota.texto,"VERSIONES ANTERIORES",
+    ...e.versiones.map(x=>fechaDe(x)+" hasta "+x.hasta+"\n"+x.texto),
+    "REGISTROS",...e.registros.map(x=>fechaDe(x)+" · #"+x.id+" · "+x.titulo+"\n"+x.texto),
+    "DIARIO",...e.diario.map(x=>fechaDe(x)+"\n"+x.texto)].join("\n\n");
+}
+for (const ext of ["txt","json"]) $(ext).onclick=async()=>{
+  $("errorArchivo").textContent="";
+  $(ext).disabled=true;
+  try {
+    const e=escritos(await consultar("/panel/api/casa"));
+    const archivo=new Blob([ext==="txt"?legible(e):JSON.stringify(e,null,2)],
+      {type:(ext==="txt"?"text/plain":"application/json")+";charset=utf-8"});
+    const enlace=document.createElement("a");
+    enlace.href=URL.createObjectURL(archivo);
+    enlace.download="escritos-"+new Date().toISOString().slice(0,10)+"."+ext;
+    enlace.click();
+    setTimeout(()=>URL.revokeObjectURL(enlace.href),30000);
+  } catch { $("errorArchivo").textContent="No se pudo descargar. Revisá el acceso y volvé a intentar."; }
+  finally { $(ext).disabled=false; }
+};
 function lista(id, dibujar, filas=casa[id]) {
   const contenedor=$(id==="diario"?"entradas":id);
   contenedor.replaceChildren();
@@ -178,7 +240,8 @@ function pintar() {
   $("proponer").hidden=cerrada || casa.cambios_modelo.some(x=>x.estado==="pendiente");
   lista("cambios_modelo",(p,x)=>elemento(p,"p",fecha(x.creado)+" · "+x.anterior+" → "+x.propuesto+
     " · "+x.estado+(x.fecha?" · "+fecha(x.fecha):"")));
-  $("nota").textContent=casa.nota;
+  $("fechaNota").textContent=casa.fechaNota?"Nota actual · "+fecha(casa.fechaNota):"Nota actual";
+  $("nota").textContent=casa.nota || "Sin nota actual.";
   $("punta").textContent="Propósito inicial: "+(casa.punta || "abierto");
   $("trabajo").textContent="Su parte en la casa: "+(casa.trabajo || "sin definir");
   $("informe").value=casa.informe;
@@ -201,8 +264,8 @@ function pintar() {
   }
   $("hilo").scrollTop=$("hilo").scrollHeight;
   lista("notas",(p,x)=>detalle(p,"Versión hasta "+fecha(x.hasta),x.texto));
-  lista("registros",(p,x)=>detalle(p,fecha(x.creado)+" · "+x.titulo,x.texto));
-  lista("diario",(p,x)=>detalle(p,fecha(x.creado),x.texto));
+  $("buscarRegistros").oninput();
+  $("buscarDiario").oninput();
   const activos=casa.despertares.filter(x=>x.pasos>0 && x.motivo!=="pausa");
   const despertares=activos.filter(x=>x.motivo!=="charla");
   const charlas=activos.filter(x=>x.motivo==="charla");

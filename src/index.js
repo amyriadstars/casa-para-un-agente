@@ -821,7 +821,7 @@ async function charlar(env, texto, imagen, turno) {
   const nota = await conf(db, "nota_fija");
   const mensajes = [{
     role: "system",
-    content: (await sistema(db)) + (novedades ? "\n\nNovedades de la casa: " + novedades : "") + (nota ? `\n\n---\n\n# Tu nota fija\n\n${nota}` : "") + `\n\n---\n\n# Ahora\n\nEstás en una conversación con la persona responsable, en vivo. Es ${fechaLarga()} (hora de Buenos Aires). Cada mensaje lleva su hora: así ves cuánto tiempo pasó entre uno y otro. ${pagaCasa ? "Esta charla la paga la casa." : "Esta charla usa tu saldo."} Lo que quieras recordar después de la charla, anotalo en tus registros.`,
+    content: (await sistema(db)) + (novedades ? "\n\nNovedades de la casa: " + novedades : "") + (nota ? `\n\n---\n\n# Tu nota fija\n\n${nota}` : "") + `\n\n---\n\n# Ahora\n\nEstás en una conversación con la persona responsable, en vivo. La conversación queda abierta después de cada respuesta: la persona puede contestarte en un minuto o en un rato. Es ${fechaLarga()} (hora de Buenos Aires). Cada mensaje lleva su hora: así ves cuánto tiempo pasó entre uno y otro. ${pagaCasa ? "Esta charla la paga la casa." : "Esta charla usa tu saldo."} Lo que quieras recordar después de la charla, anotalo en tus registros.`,
   }];
   for (const m of hist) mensajes.push({ role: m.quien === "responsable" ? "user" : "assistant", content: `[${local(m.creado)}] ${m.texto}` });
   if (dataUrl) {
@@ -1252,7 +1252,7 @@ async function datosCasa(env) {
       ...f, motivo: ["reloj","mensaje","charla","cierre"].includes(f.motivo) ? f.motivo : "manual"
     })) }, null, 2);
   return { estado, ajustes, informe, nombre: c.nombre, punta: inicio.punta, trabajo: inicio.trabajo,
-    proximo: c.sin_reloj === "1" ? null : c.proximo, saldo: Number(c.saldo), nota: c.nota_fija,
+    proximo: c.sin_reloj === "1" ? null : c.proximo, saldo: Number(c.saldo), nota: c.nota_fija, fechaNota: c.nota_fija_fecha || null,
     gasto: Number(c.gasto_casa), disponible: { navegador: !!env.BROWSER, mirar_imagenes: !!env.AI },
     charla: await charlaPanel(db, leer),
     notas: await leer("SELECT * FROM notas_viejas ORDER BY id DESC"),
