@@ -1,6 +1,6 @@
 import CASA_HTML from "../panel/casa.html";
 // La casa del kit. El reloj nace APAGADO: se prende al aprobar la primera nota.
-import SEMILLA from "../semilla.md";
+import MACETA from "../maceta.md";
 import HERRAMIENTAS from "../herramientas.md";
 import puppeteer from "@cloudflare/puppeteer";
 import PANEL_HTML from "../panel/index.html";
@@ -688,7 +688,7 @@ async function sistema(db) {
 }
 
 function sistemaBase(modelo) {
-  return `${SEMILLA.replace("{modelo}", modelo)}\n\n---\n\n# Archivo de herramientas\n\n${HERRAMIENTAS}`;
+  return `${MACETA.replace("{modelo}", modelo)}\n\n---\n\n# Archivo de herramientas\n\n${HERRAMIENTAS}`;
 }
 
 // El bucle de pensar, para los despertares y para las charlas. Las charlas las paga la casa
@@ -1173,7 +1173,7 @@ async function conversar(req, env, url) {
   }
   const cambios = [];
   if (!filas.length) cambios.push(evento(db, "origen", {
-    inicio: i, condiciones: estado.condiciones, base: SEMILLA, herramientas: HERRAMIENTAS, modelo: i.modelo, sistema, limite
+    inicio: i, condiciones: estado.condiciones, base: MACETA, herramientas: HERRAMIENTAS, modelo: i.modelo, sistema, limite
   }));
   cambios.push(evento(db, "turno", { mensajes: mensajes.slice(desde), dialogo, nota, devuelve: vista.nota ? vista.revision : null }));
   await db.batch(cambios);
