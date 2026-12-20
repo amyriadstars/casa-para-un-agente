@@ -84,3 +84,10 @@ CREATE TABLE IF NOT EXISTS propositos (
   id INTEGER PRIMARY KEY, creado TEXT NOT NULL, texto TEXT NOT NULL,
   estado TEXT NOT NULL DEFAULT 'pendiente', fecha TEXT
 );
+
+CREATE TABLE IF NOT EXISTS cambios_modelo (
+  id INTEGER PRIMARY KEY, creado TEXT NOT NULL, anterior TEXT NOT NULL,
+  propuesto TEXT NOT NULL, estado TEXT NOT NULL DEFAULT 'pendiente',
+  fecha TEXT, despertar INTEGER
+);
+CREATE UNIQUE INDEX IF NOT EXISTS modelo_pendiente ON cambios_modelo(estado) WHERE estado='pendiente';

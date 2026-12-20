@@ -51,6 +51,17 @@
       <p class="ayuda">El agente elige su nombre. Puede proponer sumar algo al propósito. Vos decidís si lo confirmás.</p>
       <div id="nombres"></div><p id="punta"></p><div id="propositos"></div><p id="trabajo"></p>
     </div>
+    <div class="caja">
+      <h2>Modelo</h2>
+      <p id="actual"></p>
+      <form id="proponer">
+        <label for="modelo">Proponer otro modelo</label>
+        <select id="modelo" required></select>
+        <p class="ayuda">El agente puede aceptar o rechazar al despertar. Hasta que acepte, sigue con el modelo actual.</p>
+        <button class="boton">Enviar propuesta</button>
+      </form>
+      <div id="cambios_modelo"></div>
+    </div>
     <form class="caja" id="ajustes">
       <h2>Lo que se puede cambiar</h2>
       <p class="ayuda">Los cambios se anuncian en el próximo despertar. El diario queda a la vista aunque lo desactives.</p>
@@ -150,6 +161,12 @@ function pintar() {
   $("saldo").textContent="Saldo del agente "+usd(casa.saldo)+" · Cubierto por la casa hasta ahora "+usd(casa.gasto);
   $("proximo").textContent=cerrada ? "Reloj apagado" : casa.proximo ? "Próximo turno: "+fecha(casa.proximo) :
     casa.proximo===null ? "Reloj apagado por el agente" : "En el próximo control del reloj";
+  $("actual").textContent="En uso: "+casa.modelo;
+  $("modelo").replaceChildren(new Option("Elegí un modelo",""));
+  for (const m of casa.modelos) if (m!==casa.modelo) $("modelo").add(new Option(m,m));
+  $("proponer").hidden=cerrada || casa.cambios_modelo.some(x=>x.estado==="pendiente");
+  lista("cambios_modelo",(p,x)=>elemento(p,"p",fecha(x.creado)+" · "+x.anterior+" → "+x.propuesto+
+    " · "+x.estado+(x.fecha?" · "+fecha(x.fecha):"")));
   $("nota").textContent=casa.nota;
   $("punta").textContent="Propósito inicial: "+(casa.punta || "abierto");
   $("trabajo").textContent="Su parte en la casa: "+(casa.trabajo || "sin definir");
@@ -196,6 +213,11 @@ function pintar() {
   });
 }
 $("actualizar").onclick=()=>ejecutar(async()=>{});
+$("mensaje").addEventListener("keydown", e => {
+  if (e.key !== "Enter" || e.shiftKey || e.isComposing || e.keyCode === 229) return;
+  e.preventDefault();
+  if (!e.repeat && e.currentTarget.value.trim()) e.currentTarget.form.requestSubmit();
+});
 $("enviar").onsubmit=e=>{
   e.preventDefault();
   ejecutar(async()=>{
@@ -203,6 +225,10 @@ $("enviar").onsubmit=e=>{
     $("mensaje").value="";
     return r.respuesta?.startsWith("[la casa]") ? r.respuesta : "";
   });
+};
+$("proponer").onsubmit=e=>{
+  e.preventDefault();
+  accion({accion:"modelo",modelo:$("modelo").value});
 };
 $("ajustes").onsubmit=e=>{
   e.preventDefault();

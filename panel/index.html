@@ -268,7 +268,12 @@
   $("iniciar").onclick = () => turno("empezar");
   $("verNota").onclick = () => ir("nota");
   $("aprobar").onclick = () => turno("aprobar");
-  $("respuesta").onsubmit = e => { e.preventDefault(); turno("responder", "texto"); };
+  $("texto").addEventListener("keydown", e => {
+  if (e.key !== "Enter" || e.shiftKey || e.isComposing || e.keyCode === 229) return;
+  e.preventDefault();
+  if (!e.repeat && e.currentTarget.value.trim()) e.currentTarget.form.requestSubmit();
+});
+$("respuesta").onsubmit = e => { e.preventDefault(); turno("responder", "texto"); };
   $("devolucion").onsubmit = e => { e.preventDefault(); turno("devolver", "observacion"); };
   $("empezar").onclick = async () => {
     $("empezar").disabled = true;
