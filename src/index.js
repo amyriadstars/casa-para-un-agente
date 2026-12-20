@@ -1031,7 +1031,10 @@ async function conversar(req, env, url) {
   const desde = mensajes.length;
   const dialogo = [];
   if (texto) {
-    const contenido = vista.nota ? "Observación sobre tu nota: " + texto : texto;
+    // Devolver la nota es pedir otra: si el agente sólo contesta, no queda nada que aprobar y la persona no sabe por qué.
+    const contenido = vista.nota
+      ? "La persona responsable te devolvió la nota con esta observación: «" + texto + "». Tenela en cuenta y escribí una versión nueva con escribir_primeras_notas: hasta que haya una nota nueva, no la puede aprobar."
+      : texto;
     mensajes.push({ role: "user", content: contenido });
     dialogo.push({ quien: "persona", texto: contenido });
   } else mensajes.push({ role: "user", content: "[La casa abre la conversación.]" });
