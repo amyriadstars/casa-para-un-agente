@@ -169,7 +169,13 @@ async function describirImagen(env, bytes, pedido) {
   return (r && (r.response || r.description)) || "";
 }
 async function traerImagen(url) {
-  const r = await fetch(url, { headers: { "user-agent": UA_CASA } });
+  let r = await fetch(url, { headers: { "user-agent": UA_CASA } });
+  // Wikimedia sólo sirve miniaturas en algunos anchos: con otro ancho devuelve 400. Se prueba con la original.
+  const miniatura = String(url).match(/^(https:\/\/upload\.wikimedia\.org\/wikipedia\/[^/]+)\/thumb\/(.+?)\/\d+px-[^/]+$/);
+  if (!r.ok && miniatura) {
+    r = await fetch(`${miniatura[1]}/${miniatura[2]}`, { headers: { "user-agent": UA_CASA } });
+    if (!r.ok) throw new Error(`la imagen devolvió ${r.status}. Era una miniatura de Wikimedia, que sólo existen en algunos anchos, y la original tampoco está en esa dirección: puede que el archivo no exista`);
+  }
   if (!r.ok) throw new Error(`la imagen devolvió ${r.status}`);
   const tipo = r.headers.get("content-type") || "";
   if (!/image\/(jpeg|png|webp|gif)/.test(tipo)) throw new Error(`eso no es una imagen que pueda mirar (${tipo || "sin tipo"})`);
