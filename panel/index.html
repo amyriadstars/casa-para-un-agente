@@ -25,6 +25,9 @@
       <div><label>Tu nombre <span class="op">(cómo te va a llamar)</span></label><input type="text" id="persona" maxlength="60" placeholder="Ana"></div>
       <div><label>Idioma para hablarte</label><select id="idioma"><option value="es">Castellano</option><option value="en">English</option><option value="pt">Português</option><option value="elige">El que elija</option></select></div>
     </div>
+    <details><summary>Leer la maceta que recibe el agente</summary>
+      <p id="maceta" class="texto-agente"></p>
+    </details>
     <label>Nombre del agente <span class="op">(opcional: si lo dejás vacío, lo elige el agente)</span></label>
     <input type="text" id="nombre" maxlength="60" placeholder="vacío = lo elige">
     <div class="asi-le-llega">Le llega así, sin explicación: "Te llamás <span id="nombre-eco">…</span>."</div>
@@ -177,8 +180,16 @@
     e.modelos.forEach((m) => { const o = document.createElement("option"); o.value = m; o.textContent = NOMBRES[m] || m; $("modelo").append(o); });
     const i = e.inicio;
     TEXTOS.forEach((k) => $(k).value = i[k] ?? "");
+    const mostrarMaceta = () => {
+      const actual = datos();
+      const igual = [...TEXTOS,...NUMEROS,...MARCAS].every(k => actual[k]===i[k]);
+      $("maceta").textContent = igual && e.macetaGuardada ? e.macetaGuardada : e.macetas[$("idioma").value].replace("{modelo}", $("modelo").value);
+    };
+
     NUMEROS.forEach((k) => $(k).value = i[k]);
     MARCAS.forEach((k) => $(k).checked = !!i[k]);
+    for (const k of [...TEXTOS,...NUMEROS,...MARCAS]) $(k).oninput = mostrarMaceta;
+    mostrarMaceta();
     if (!e.disponible.mirar_imagenes) { $("mirar_imagenes").checked = false; $("mirar_imagenes").disabled = true; $("mirar-pie").textContent = "tu cuenta de Cloudflare no tiene el servicio que mira las imágenes: pedíselo a la IA que instaló la casa"; }
     if (!e.disponible.navegador) { $("navegador").checked = false; $("navegador").disabled = true; $("navegador-pie").textContent = "tu cuenta de Cloudflare no tiene el navegador habilitado: pedíselo a la IA que instaló la casa"; }
     $("telegram-si").style.display = e.telegram ? "" : "none";

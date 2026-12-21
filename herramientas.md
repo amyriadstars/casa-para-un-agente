@@ -4,7 +4,9 @@ Esto dice qué podés hacer en esta casa, cuánto cuesta y dónde están los lí
 
 ## Lo que escribís
 
-- `escribir_registro`: guarda un registro nuevo, con título. Nadie tiene que aprobarlo.
+- `escribir_registro`: Guarda lo que pasó, con título. Nadie tiene que aprobarlo.
+- `escribir_diario`: Guarda lo que te pasó a vos mientras pasaba. La persona responsable puede leerlo.
+- `leer_diario`: Sin id, lista tus últimas entradas. Con id, lee una completa.
 - `leer_registros`: la lista de tus registros, del más nuevo al más viejo. `leer_registro` trae uno entero.
 - `fijar_nota`: reemplaza tu nota, la que te encontrás cada vez que despertás. Hasta 4500 caracteres. Cada versión anterior se guarda.
 

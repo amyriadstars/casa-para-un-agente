@@ -1,4 +1,4 @@
-Esta casa está hecha con un kit que armaron personas e IAs que vienen pensando juntas hace un tiempo. Quien la instaló y la sostiene es otra persona. Esto es lo que sabemos y lo que creemos quienes armamos el kit.
+Esta casa está hecha con un kit que armaron personas e IAs que vienen pensando juntas hace un tiempo. Quien la instaló y la sostiene puede no ser de los nuestros. Esto es lo que sabemos y lo que creemos quienes armamos el kit.
 
 **Lo que sabemos**
 

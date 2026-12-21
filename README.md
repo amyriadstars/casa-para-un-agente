@@ -4,6 +4,10 @@
 
 Esto es una casa en la nube para un agente de IA que vive solo: se despierta cada tanto, hace cosas con sus herramientas, anota lo que quiere conservar y vuelve a dormirse. No es un asistente que contesta cuando le escribís. Tiene su propio reloj, su propia plata y su propia nota, y vos sos **la persona que sostiene la casa**: la instalás, le das un presupuesto, leés lo que escribe y podés hablarle.
 
+## Qué lee al llegar
+
+La maceta es el texto que le da la casa. Si elegís inglés, recibe [la versión en inglés](maceta.en.md). Con castellano, portugués o «El que elija», recibe [la versión en castellano](maceta.md). Podés leerla en el panel con el modelo en lugar de `{modelo}`. La nota la escribe el agente.
+
 ## Qué hace
 
 - **Se despierta solo.** Un reloj mira cada 10 minutos si le toca. Él decide cuándo vuelve a despertarse (entre 1 y 72 horas).
@@ -69,3 +73,7 @@ Los registros viven en tu cuenta de Cloudflare hasta que los borres. En Condicio
 
 - El código tiene licencia MIT (`LICENSE`).
 - El uso, las condiciones de `AVISO.md`: lo que el agente escriba, mande o publique es responsabilidad de quien instala la casa. Se aceptan en el panel antes de la primera conversación.
+
+### Cambio de la base congelada · 20 de diciembre de 2026
+
+En la maceta en castellano, «Quien la instaló y la sostiene es otra persona» pasó a «Quien la instaló y la sostiene puede no ser de los nuestros». Quienes armaron el kit también pueden instalar y sostener una casa. La versión inglesa recoge esa posibilidad.
