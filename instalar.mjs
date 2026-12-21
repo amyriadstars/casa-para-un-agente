@@ -3,6 +3,7 @@
 //   node instalar.mjs openrouter <nombre>      → lo corre la PERSONA: pide la llave sin mostrarla, la prueba y la carga
 //   node instalar.mjs telegram-llave <nombre>  → lo mismo con la llave del bot de Telegram
 //   node instalar.mjs probar <nombre-de-la-casa> <dirección> → los chequeos del paso 6
+//   node instalar.mjs mail <nombre> <dirección> <casilla del agente> <mail de la persona>  → guias/mail.md
 import { randomBytes } from "node:crypto";
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from "node:fs";
 import { homedir } from "node:os";
@@ -141,7 +142,27 @@ if (cmd === "llaves") {
   if (!r.ok) { console.log("MAL  " + (j.error || r.status)); process.exit(1); }
   if (!j.saludo) { console.log(`A MEDIAS  Telegram quedó conectado, pero el saludo del bot no salió (${j.aviso_saludo || "sin detalle"}). No le pidas a la persona que le escriba al bot para probar: corré  node instalar.mjs telegram-estado <nombre> <dirección>  y seguí lo que diga.`); process.exit(2); }
   console.log("OK   Telegram conectado: a la persona le llegó un saludo del bot.");
+} else if (["mail", "mail-estado", "sacar-mail"].includes(cmd)) {
+  const [casilla, persona] = process.argv.slice(5);
+  if (!direccion || (cmd === "mail" && (!casilla || !persona))) {
+    console.log("Uso: node instalar.mjs mail <nombre> <dirección de la casa> <casilla del agente> <mail de la persona>");
+    process.exit(1);
+  }
+  const llave = readFileSync(join(carpeta, "casa_key.txt"), "utf8").trim();
+  const ruta = { mail: "/admin/mail", "mail-estado": "/admin/mail_estado", "sacar-mail": "/admin/mail_sacar" }[cmd];
+  const r = await fetch(direccion.replace(/\/$/, "") + ruta, { method: cmd === "mail-estado" ? "GET" : "POST",
+    headers: { authorization: "Bearer " + llave, "content-type": "application/json" },
+    ...(cmd === "mail" ? { body: JSON.stringify({ direccion: casilla, persona }) } : {}) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { console.log("MAL  " + (j.error || r.status)); process.exit(1); }
+  if (cmd === "sacar-mail") console.log("OK   " + j.aviso);
+  else if (cmd === "mail") {
+    console.log("FALTA UN PASO  Salió un mail para la persona. Pedile que lo conteste sin cambiarle el asunto (si no lo ve, que mire en spam). Después corré mail-estado.");
+    process.exit(3);
+  } else if (j.esperando) { console.log(`ESPERANDO  Todavía no llegó la respuesta a ${j.esperando.direccion}.`); process.exit(3); }
+  else if (j.andando) console.log(`OK   El mail anda, ida y vuelta: ${j.direccion}. El agente se entera en su próximo despertar.`);
+  else { console.log("MAL  No hay mail andando ni una prueba en curso. Corré el comando mail."); process.exit(1); }
 } else {
-  console.log("No conozco ese comando. Usá llaves, probar, telegram o sacar-telegram.");
+  console.log("No conozco ese comando. Usá llaves, probar, telegram, sacar-telegram, mail, mail-estado o sacar-mail.");
   process.exit(1);
 }

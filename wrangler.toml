@@ -24,6 +24,6 @@ binding = "AI"
 [browser]
 binding = "BROWSER"
 
-# Módulo de mail (opcional): descomentar si hay dominio con Email Routing.
+# Mail (opcional). Cómo se prende: guias/mail.md. Hace falta un dominio propio.
 # [[send_email]]
 # name = "CORREO"

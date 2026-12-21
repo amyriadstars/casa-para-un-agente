@@ -115,26 +115,7 @@ Tiene que dar cinco `OK`: la casa contesta, el admin sin llave dice que no, el a
 
 ### 7. Telegram, para que el agente le pueda avisar — *la persona y vos, opcional*
 
-Sin esto, **el agente no tiene manera de hacerle llegar un mensaje a la persona**: lo que le escriba queda en el panel, y ella lo ve recién cuando lo abre. Explicáselo así y preguntale si lo quiere. Si no tiene Telegram o no lo quiere, salteá este paso: se puede hacer después.
-
-1. *La persona*, en Telegram: le escribe a `@BotFather`, manda `/newbot`, elige un nombre y un usuario para el bot. BotFather le da una llave (un texto largo con dos puntos en el medio). **No te la pega a vos.**
-2. *La persona*, en su terminal, parada en esta carpeta: `node instalar.mjs telegram-llave <el nombre>`, y cuando el comando se lo diga, copia la llave en el chat con BotFather y vuelve a apretar Enter. La prueba contra Telegram (le dice el nombre del bot) y la guarda. Tiene que terminar en `OK`.
-3. *Vos*:
-
-```
-node instalar.mjs telegram <el nombre> <la dirección>
-```
-
-La primera vez da `FALTA UN PASO` con un código (`casa-` y ocho letras y números) y el usuario del bot. **Ese código sí se lo mostrás**: no es una llave, sirve una sola vez y vence en 30 minutos. Así la casa sabe que el chat es el de la persona y no el de cualquiera que le haya escrito al bot.
-
-4. *La persona*, en Telegram: abre el chat con su bot y le manda el código, solo.
-5. *Vos*: el mismo comando otra vez. Tiene que dar `OK`, y a la persona le llega un saludo del bot.
-
-- `ESPERANDO`: el código todavía no llegó al bot. Si venció, agregá `--nuevo` al final para pedir otro.
-- `A MEDIAS`: quedó conectado, pero el saludo no salió. **No le pidas a la persona que le escriba al bot para probar**: corré `node instalar.mjs telegram-estado <el nombre> <la dirección>`, que mira el registro técnico de Telegram y manda un mensaje de prueba de la casa a la persona. (Mientras la casa no abrió, lo que la persona le escriba al bot no le llega al agente: el bot le contesta que todavía no abrió.)
-- `MAL`: quedó desconectado. Leé el error, anotalo y volvé a correr desde el punto 3.
-
-Para desconectarlo más adelante: `node instalar.mjs sacar-telegram <el nombre> <la dirección>`.
+Sin esto, lo que el agente le escriba queda en el panel y la persona lo ve recién cuando lo abre. Explicáselo así y preguntale si lo quiere. Si dice que sí, seguí [guias/telegram.md](guias/telegram.md) y volvé acá. Si no, salteá este paso: esa misma guía sirve cualquier otro día.
 
 ### 8. El link del panel — *vos, para la persona*
 
@@ -180,7 +161,7 @@ Si la persona vuelve a pedirte ayuda con la casa:
 - **Para ver el estado:** `npx wrangler tail` muestra en vivo lo que hace la casa, y `/admin/todo` (con la llave de `casa_key.txt`) devuelve todo lo que guarda. Después de aprobar, pedile el texto de Estado → Copiar informe.
 - **No toques** la base con datos adentro (no vuelvas a correr un esquema distinto), ni la nota del agente, ni sus registros.
 - **Los límites, el presupuesto y los permisos se cambian desde el panel**, por la persona. No los cambies vos por la base ni por el admin, salvo que ella te lo pida.
-- **Mail, mensajería u otros módulos:** no vienen instalados. Si la persona los quiere, es un trabajo aparte, y el agente tiene que enterarse de que los tiene.
+- **Para sumarle algo**, cada cosa tiene su guía: [Telegram](guias/telegram.md) y [mail](guias/mail.md). Lo que no tenga guía es un trabajo aparte, y el agente tiene que enterarse de que lo tiene.
 
 
 ## Cómo actualizar la casa

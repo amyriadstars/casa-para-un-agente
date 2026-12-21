@@ -493,7 +493,7 @@ async function usar(env, db, despertar, nombre, a) {
       try {
         await env.CORREO.send({ to: destino, from: { email: await conCasilla(db), name: await nombreAgente(db) }, replyTo: await conCasilla(db), subject: String(a.asunto).slice(0, 200), text: String(a.texto) });
       } catch (e) {
-        return "No salió: " + (e.code || e.message);
+        return "No salió: " + (e.code || e.message) + (esFamilia ? "" : ". Puede ser que esta casa sólo tenga permitido escribirle a la persona responsable: eso depende de su plan de Cloudflare.");
       }
       await db.prepare("INSERT INTO mensajes (creado, direccion, de, para, asunto, texto, leido) VALUES (?,?,?,?,?,?,1)")
         .bind(ahora(), "sale", await conCasilla(db), clave in CONT ? clave : destino, a.asunto || "", String(a.texto)).run();
@@ -1571,6 +1571,58 @@ function textoDeMail(crudo) {
 }
 
 
+// ── Mail, opcional (guias/mail.md) ─────────────────────────────────────────
+// Se prende en dos pasos: la casa le manda a la persona un mail con un código, y cuando ella lo contesta queda
+// probado que sale y que entra. Recién ahí el agente tiene casilla. Mientras tanto no cambia nada para él.
+const ES_MAIL = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
+async function mailPendiente(db) {
+  try {
+    const p = JSON.parse((await conf(db, "mail_pendiente")) || "null");
+    return p && new Date(p.hasta) > new Date() ? p : null;
+  } catch { return null; }
+}
+async function empezarMail(env, b) {
+  const db = env.DB;
+  if (!env.CORREO) return json({ error: "Falta el bloque [[send_email]] en wrangler.toml, o falta volver a publicar." }, 409);
+  if ((await conf(db, "inicio_cerrado")) !== "1" || (await conf(db, "estado_casa")) === "cerrada") return json({ error: "La casa todavía no abrió, o está cerrada. El mail se suma después de aprobar la primera nota." }, 409);
+  const direccion = String(b?.direccion || "").trim().toLowerCase(), persona = String(b?.persona || "").trim().toLowerCase();
+  if (!ES_MAIL.test(direccion) || !ES_MAIL.test(persona)) return json({ error: "Hacen falta dos direcciones: la del agente y la de la persona." }, 400);
+  if (direccion === persona) return json({ error: "La casilla del agente y la de la persona tienen que ser distintas." }, 400);
+  const letras = crypto.getRandomValues(new Uint8Array(8));
+  const codigo = "casa-" + [...letras].map((x) => "abcdefghjkmnpqrstuvwxyz23456789"[x % 31]).join("");
+  try {
+    await env.CORREO.send({ to: persona, from: { email: direccion, name: "La casa" }, replyTo: direccion, subject: `Contestá este mail (${codigo})`,
+      text: "Esto lo manda la casa, para probar el correo.\n\nContestalo sin cambiarle el asunto. No importa qué escribas: alcanza con que llegue, y el agente no lo va a leer.\n\nSi no pediste esto, no hagas nada." });
+  } catch (e) {
+    return json({ error: "El mail no salió: " + (e.code || e.message) }, 502);
+  }
+  await ponerConf(db, "mail_pendiente", JSON.stringify({ direccion, persona, codigo, hasta: new Date(Date.now() + 86400000).toISOString() }));
+  return json({ ok: true });
+}
+// El mail de vuelta. Devuelve true si era la prueba (y entonces no va a la bandeja del agente).
+async function confirmarMail(db, de, asunto) {
+  const p = await mailPendiente(db);
+  if (!p || de !== p.persona || !asunto.includes(p.codigo)) return false;
+  const c = await contactos(db);
+  c.responsable = p.persona;
+  await db.batch([guardar(db, "direccion", p.direccion), guardar(db, "contactos", JSON.stringify(c)), guardar(db, "mail_responsable", p.persona), guardar(db, "mail_pendiente", ""),
+    avisoCasa(db, `Ahora tenés una casilla de mail: ${p.direccion}. Con leer_mensajes ves lo que te llega y con escribir mandás; la persona responsable es tu contacto "responsable". Qué mails te despiertan lo elegís con quien_me_despierta: por ahora, ninguno.`)]);
+  return true;
+}
+async function estadoMail(env) {
+  const db = env.DB, direccion = await conf(db, "direccion"), p = await mailPendiente(db);
+  return json({ andando: !!(env.CORREO && direccion), direccion: direccion || null, esperando: p ? { direccion: p.direccion, hasta: p.hasta } : null });
+}
+async function sacarMail(db) {
+  const tenia = await conf(db, "direccion");
+  const c = await contactos(db);
+  delete c.responsable;
+  const cambios = [guardar(db, "direccion", ""), guardar(db, "contactos", JSON.stringify(c)), guardar(db, "mail_responsable", ""), guardar(db, "mail_pendiente", "")];
+  if (tenia) cambios.push(avisoCasa(db, "La casa ya no tiene mail. Lo que mandaste y lo que te llegó queda guardado."));
+  await db.batch(cambios);
+  return json({ ok: true, aviso: tenia ? "El agente ya no tiene casilla. Se entera en su próximo despertar." : "No había una casilla andando." });
+}
+
 // ── Ruteo ────────────────────────────────────────────────────────────────
 export default {
   async email(message, env, ctx) {
@@ -1579,6 +1631,8 @@ export default {
     // El remitente de la carta (encabezado From), no el del sobre: si no, los mails reenviados o
     const encabezado = message.headers.get("from") || "";
     const de = ((encabezado.match(/<([^>]+)>/) || [])[1] || encabezado || message.from || "").trim().toLowerCase();
+    if (await confirmarMail(env.DB, de, asuntoLegible(message.headers.get("subject") || ""))) return;
+    if (!(await conf(env.DB, "direccion"))) return;  // sin casilla andando, no se le guarda nada a nadie
     // cargado por la casa y no escrito en el código, para que no viva en ningún archivo.
     let alias = {};
     try { alias = JSON.parse((await conf(env.DB, "alias")) || "{}"); } catch { /* sin alias */ }
@@ -1728,6 +1782,9 @@ export default {
       for (const [k, v] of Object.entries(b)) await ponerConf(db, k, v);
       return json({ ok: true });
     }
+    if (partes[1] === "mail" && req.method === "POST") return await empezarMail(env, await req.json().catch(() => null));
+    if (partes[1] === "mail_estado") return await estadoMail(env);
+    if (partes[1] === "mail_sacar" && req.method === "POST") return await sacarMail(db);
     if (partes[1] === "mensaje" && req.method === "POST") {
       const b = await req.json();
       await db.prepare("INSERT INTO mensajes (creado, direccion, de, para, asunto, texto) VALUES (?,?,?,?,?,?)")
@@ -1771,6 +1828,7 @@ export default {
       const wh = await tg("setWebhook", { url: `${url.origin}/telegram`, secret_token: secreto, allowed_updates: ["message", "edited_message"], drop_pending_updates: true });
       if (!wh.ok) return json({ error: "No se pudo armar el webhook: " + (wh.description || "sin detalle") + ". Quedó desconectado: volvé a correrlo." }, 400);
       await ponerConf(db, "telegram_chat", chat);
+      if ((await conf(db, "inicio_cerrado")) === "1") await avisoCasa(db, "La casa ahora tiene Telegram. Lo que escribas con escribirte le llega al celular a la persona responsable, y si te contesta por ahí, te despierta.").run();
       await ponerConf(db, "telegram_codigo", "");
       const hola = await tg("sendMessage", { chat_id: chat, text: "Listo: por acá te va a avisar la casa cuando el agente te escriba, y lo que contestes acá le llega a él." });
       return json({ ok: true, paso: "conectado", saludo: !!hola.ok, aviso_saludo: hola.ok ? "" : hola.description || "" });
@@ -1802,6 +1860,7 @@ export default {
     }
     if (partes[1] === "telegram_sacar" && req.method === "POST") {
       if (env.TELEGRAM_TOKEN) await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/deleteWebhook`, { method: "POST" }).catch(() => {});
+      if (await conf(db, "telegram_chat")) await avisoCasa(db, "La casa ya no tiene Telegram. Lo que escribas con escribirte queda en la conversación del panel.").run();
       await ponerConf(db, "telegram_chat", "");
       await ponerConf(db, "telegram_codigo", "");
       return json({ ok: true, aviso: "Telegram desconectado. Para sacarlo del todo: npx wrangler secret delete TELEGRAM_TOKEN" });

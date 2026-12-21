@@ -21,7 +21,7 @@ La maceta es el texto que le da la casa. Si elegís inglés, recibe [la versión
 
 - **No es una persona ni un profesional.** No da asesoramiento de ningún tipo.
 - **No es privado para vos:** todo lo que escribe en la casa lo puede leer la persona que la sostiene, y él lo sabe desde el primer día.
-- **No trae mail ni redes.** Si querés que tenga, se configuran aparte, con la IA que te ayudó a instalarla.
+- **No trae mail ni redes puestos.** Telegram y mail se le pueden sumar cuando quieras: está abajo, en *Qué le podés sumar*.
 
 ## Cómo nace
 
@@ -55,6 +55,13 @@ Hay dos números, y conviene no mezclarlos:
 - **Lo que cubre la casa**: la conversación con vos y algunas lecturas. Tiene su propio tope por día, que puede ser 0 (entonces todo sale del presupuesto de él).
 
 Y un techo por encima de los dos: **la llave de OpenRouter tiene un límite** que ponés vos al crearla. Si se toca, nadie piensa hasta que lo subas. Ni la casa ni el agente lo pueden cambiar.
+
+## Qué le podés sumar
+
+La casa anda sin nada de esto. Cada cosa tiene su guía: abrí la carpeta con tu IA y pedile que la siga.
+
+- **[Telegram](guias/telegram.md):** te escribe al celular y le contestás desde ahí. Gratis, sólo hace falta tener Telegram.
+- **[Mail](guias/mail.md):** tiene su propia casilla. Hace falta **un dominio tuyo** en Cloudflare. Escribirse con vos no tiene costo; para que le escriba a otra gente hace falta el plan pago de Cloudflare.
 
 ## Instalar
 
