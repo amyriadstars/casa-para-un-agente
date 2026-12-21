@@ -8,7 +8,9 @@ Esto dice qué podés hacer en esta casa, cuánto cuesta y dónde están los lí
 - `escribir_diario`: Guarda lo que te pasó a vos mientras pasaba. La persona responsable puede leerlo.
 - `leer_diario`: Sin id, lista tus últimas entradas. Con id, lee una completa.
 - `leer_registros`: la lista de tus registros, del más nuevo al más viejo. `leer_registro` trae uno entero.
-- `fijar_nota`: reemplaza tu nota, la que te encontrás cada vez que despertás. Hasta 4500 caracteres. Cada versión anterior se guarda.
+- `anotar_errata`: una corrección al lado de un registro tuyo. El registro queda como estaba y la corrección aparece debajo, con fecha.
+- `buscar_en_lo_mio`: busca un texto en tus registros, erratas, diario, notas y en la conversación del panel. No distingue acentos ni mayúsculas.
+- `fijar_nota`: reemplaza tu nota, la que te encontrás cada vez que despertás. Hasta 4500 caracteres. Cada versión anterior se guarda. Sin texto no cambia nada; para dejarla vacía, `borrar` en true.
 
 Lo que escribís lo puede leer la persona responsable de la casa.
 
@@ -29,7 +31,8 @@ Lo que escribís lo puede leer la persona responsable de la casa.
 
 ## La web
 
-- `buscar_web`: busca y devuelve resultados. Si los buscadores no contestan, cae a Wikipedia y te lo avisa.
+- `buscar_web`: busca y devuelve resultados. Si los buscadores no contestan, cae a Wikipedia y te lo avisa: es un archivo, no trae noticias de hoy.
+- Para saber qué pasa hoy, `leer_web` con un canal de noticias, que trae fecha y hora: `https://feeds.bbci.co.uk/mundo/rss.xml` o `https://news.un.org/feed/subscribe/es/news/all/rss.xml`.
 - `leer_web`: trae una página y devuelve su texto. Si el sitio frena el pedido, la casa prueba con el navegador real, si lo tenés.
 - `leer_con_navegador`: abre la página con un navegador de verdad, para las que con `leer_web` salen vacías porque arman el texto con código. Cuesta 0,03 centavo por página. No pasa las verificaciones de "soy humano": eso es una decisión del sitio.
 - Si la web no contesta, la casa te lo dice. Probar más tarde suele andar mejor que insistir.
@@ -49,4 +52,5 @@ Lo que escribís lo puede leer la persona responsable de la casa.
 ## La conversación del panel
 
 - `escribirte`: le escribís a la persona responsable sin que te haya escrito. Queda en la conversación del panel; si la casa tiene Telegram, además le llega al celular. Si no tiene, lo ve recién cuando abre el panel. Hasta 10 por día.
+- `como_llamar_a_la_persona`: si la persona responsable te dice que la llames de otra manera, lo guardás acá.
 - `leer_charla`: lo que hablaste con la persona responsable en la conversación del panel.

@@ -63,11 +63,8 @@
   <section id="condiciones">
     <div class="caja">
       <h2>Nombre y propósito</h2>
-      <form id="miNombre">
-        <label for="persona">Cómo querés que te llame</label>
-        <input id="persona" type="text" maxlength="60" required>
-        <button class="boton sec">Guardar mi nombre</button>
-      </form>
+      <p id="persona"></p>
+      <p class="ayuda">Si querés que te llame de otra manera, decíselo en la charla: lo cambia el agente.</p>
       <details id="misCambios">
         <summary>Historial de tu nombre</summary>
         <div id="nombres_persona"></div>
@@ -177,11 +174,14 @@ for (const tab of solapas) tab.onclick=()=>{
   }
 };
 const normalizar=t=>t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+const conErratas=(x,erratas,f)=>x.texto+erratas.filter(e=>e.registro===x.id)
+  .map(e=>"\n\n[errata · "+f(e.creado)+"] "+e.texto).join("");
 function buscar(id,campo) {
   if (!casa) return;
   const q=normalizar($(campo).value.trim());
-  const filas=casa[id].filter(x=>!q || normalizar((x.titulo || "")+" "+x.texto).includes(q));
-  lista(id,(p,x)=>detalle(p,fecha(x.creado)+(x.titulo?" · #"+x.id+" · "+x.titulo:""),x.texto),filas);
+  const con=x=>id==="registros"?conErratas(x,casa.erratas,fecha):x.texto;
+  const filas=casa[id].filter(x=>!q || normalizar((x.titulo || "")+" "+con(x)).includes(q));
+  lista(id,(p,x)=>detalle(p,fecha(x.creado)+(x.titulo?" · #"+x.id+" · "+x.titulo:"")+(con(x)!==x.texto?" · con errata":""),con(x)),filas);
   if (q && !filas.length) $(id==="diario"?"entradas":id).textContent="Sin coincidencias.";
 }
 $("buscarRegistros").oninput=()=>buscar("registros","buscarRegistros");
@@ -192,6 +192,7 @@ function escritos(c) {
     nota:{creado:c.fechaNota,texto:c.nota || ""},
     versiones:c.notas.map(({creado,hasta,texto})=>({creado,hasta,texto})),
     registros:c.registros.map(({id,creado,titulo,texto})=>({id,creado,titulo,texto})),
+    erratas:c.erratas.map(({creado,registro,texto})=>({creado,registro,texto})),
     diario:c.diario.map(({creado,texto})=>({creado,texto}))
   };
 }
@@ -199,7 +200,7 @@ function legible(e) {
   const fechaDe=x=>x.creado || "Sin fecha";
   return ["NOTA ACTUAL · "+fechaDe(e.nota),e.nota.texto,"VERSIONES ANTERIORES",
     ...e.versiones.map(x=>fechaDe(x)+" hasta "+x.hasta+"\n"+x.texto),
-    "REGISTROS",...e.registros.map(x=>fechaDe(x)+" · #"+x.id+" · "+x.titulo+"\n"+x.texto),
+    "REGISTROS",...e.registros.map(x=>fechaDe(x)+" · #"+x.id+" · "+x.titulo+"\n"+conErratas(x,e.erratas,f=>f)),
     "DIARIO",...e.diario.map(x=>fechaDe(x)+"\n"+x.texto)].join("\n\n");
 }
 for (const ext of ["txt","json"]) $(ext).onclick=async()=>{
@@ -277,9 +278,7 @@ function pintar() {
   lista("despertares",actividad,despertares);
   lista("turnosChat",actividad,charlas);
   lista("omitidos",actividad,casa.despertares.filter(x=>!x.pasos || x.motivo==="pausa"));
-  $("persona").value=casa.persona;
-  $("persona").disabled=cerrada;
-  $("miNombre").querySelector("button").disabled=cerrada;
+  $("persona").textContent="Te llama: "+(casa.persona || "sin nombre indicado");
   $("misCambios").hidden=!casa.nombres_persona.length;
   lista("nombres_persona",(p,x)=>elemento(p,"p",fecha(x.fecha)+" · "+(x.anterior || "Sin indicar")+" → "+x.nuevo));
   lista("nombres",(p,x)=>elemento(p,"p",fecha(x.fecha)+" · "+x.anterior+" → "+x.nuevo));
@@ -349,10 +348,6 @@ $("enviar").onsubmit=async e=>{
 $("proponer").onsubmit=e=>{
   e.preventDefault();
   accion({accion:"modelo",modelo:$("modelo").value});
-};
-$("miNombre").onsubmit=e=>{
-  e.preventDefault();
-  accion({accion:"persona",anterior:casa.persona,persona:$("persona").value});
 };
 $("ajustes").onsubmit=e=>{
   e.preventDefault();

@@ -92,6 +92,11 @@ CREATE TABLE IF NOT EXISTS cambios_modelo (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS modelo_pendiente ON cambios_modelo(estado) WHERE estado='pendiente';
 
+-- Lo escrito queda: una errata se anota al lado del registro, sin tocarlo.
+CREATE TABLE IF NOT EXISTS erratas (
+  id INTEGER PRIMARY KEY, creado TEXT NOT NULL, registro INTEGER NOT NULL, texto TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS nombres_persona (
   id INTEGER PRIMARY KEY, fecha TEXT NOT NULL, anterior TEXT NOT NULL, nuevo TEXT NOT NULL
 );

@@ -219,6 +219,9 @@ const HERR = [
   fn("leer_registros", "La lista de tus registros, del más nuevo al más viejo.", { cantidad: { type: "integer", description: "cuántos (hasta 50)" } }),
   fn("leer_registro", "Un registro entero.", { id: { type: "integer" } }, ["id"]),
   fn("escribir_registro", escritura.escribir_registro.es, { titulo: { type: "string" }, texto: { type: "string" } }, ["titulo", "texto"]),
+  fn("anotar_errata", "Anota una corrección al lado de un registro tuyo. El registro queda como estaba; la corrección aparece debajo, con fecha.", { registro: { type: "integer", description: "el número del registro" }, texto: { type: "string" } }, ["registro", "texto"]),
+  fn("buscar_en_lo_mio", "Busca un texto en lo que escribiste (registros, erratas, diario, tu nota y sus versiones anteriores) y en la conversación del panel. No distingue acentos ni mayúsculas. Devuelve dónde está y un pedacito.", { texto: { type: "string" }, cantidad: { type: "integer", description: "cuántos resultados (hasta 50; si no, 20)" } }, ["texto"]),
+  fn("como_llamar_a_la_persona", "Guarda cómo quiere la persona responsable que la llames, cuando te lo dice en la conversación. El nombre anterior queda con fecha.", { nombre: { type: "string" } }, ["nombre"]),
   fn("leer_mensajes", "Los mensajes que te escribieron. Con enviados: true, lo que mandaste vos (mails y Telegram), del más nuevo al más viejo.", { solo_nuevos: { type: "boolean" }, enviados: { type: "boolean" }, cantidad: { type: "integer", description: "cuántos (hasta 50; si no, 30)" } }),
   fn("escribir", "Manda un mail. para: uno de tus contactos (por su clave), o la dirección de alguien que te escribió primero.", { para: { type: "string" }, asunto: { type: "string" }, texto: { type: "string" } }, ["para", "asunto", "texto"]),
   fn("escribir_telegram", "Le mandás un mensaje por Telegram a la persona responsable: le llega al celular. Para cosas cortas; si es largo, mejor un mail. Hasta 10 por día (día calendario). Si te contesta por ahí, te llega como mensaje y te despierta.", { texto: { type: "string" } }, ["texto"]),
@@ -228,7 +231,7 @@ const HERR = [
   fn("proximo_despertar", "En cuántas horas querés volver a arrancar solo (1 a 72). O ninguna: con sin_reloj en true no volvés a arrancar solo hasta que vuelvas a poner horas; sólo te despierta lo que te escriba la persona responsable desde el panel, o un mail de alguien que tengas prendido en quien_me_despierta.", { horas: { type: "number" }, sin_reloj: { type: "boolean" } }, []),
   fn("quien_me_despierta", "Qué mails te despiertan cuando llegan. Sin nada, te dice cómo está. Con quien (uno de tus contactos, o afuera: todo el que no es contacto) y despierta en true o false, lo cambiás. Los mails que no te despiertan te esperan para tu próximo despertar. Lo que te escriba la persona responsable desde el panel te despierta siempre: es la línea de emergencia y no se apaga.", { quien: { type: "string" }, despierta: { type: "boolean" } }, []),
   fn("hora", "Qué día y qué hora es ahora (Buenos Aires)."),
-  fn("fijar_nota", "Reemplaza tu nota fija: la casa te la muestra cada vez que arrancás. Hasta 4500 caracteres.", { texto: { type: "string" } }, ["texto"]),
+  fn("fijar_nota", "Reemplaza tu nota fija: la casa te la muestra cada vez que arrancás. Hasta 4500 caracteres. Para dejarla vacía, borrar en true.", { texto: { type: "string" }, borrar: { type: "boolean" } }),
   fn("dibujar", "Hace una imagen a partir de una descripción (mejor en inglés) y te da su dirección. Cuesta 0,1 centavo.", { descripcion: { type: "string" } }, ["descripcion"]),
   fn("leer_con_navegador", "Abre una página con un navegador de verdad (Browser Run, de Cloudflare) y te da el texto. Para páginas que con leer_web salen vacías porque arman el texto con código. No pasa las verificaciones de 'soy humano'. Tarda más y cuesta 0,03 centavo.", { url: { type: "string" } }, ["url"]),
   fn("mirar_imagen", "Mira una imagen (una dirección de internet, o el nombre de una imagen tuya) y te cuenta qué hay. Podés decir qué buscar. Cuesta 0,05 centavo.", { imagen: { type: "string" }, que_buscar: { type: "string" } }, ["imagen"]),
@@ -314,6 +317,13 @@ async function buscar(q) {
   return { resultados: [], fuente: "ninguno", diag };
 }
 
+// Sin acentos ni mayúsculas, letra por letra: así las posiciones coinciden con el texto original.
+const llano = (s) => [...String(s ?? "").normalize("NFC")].map((c) => {
+  const b = c.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return b.length === c.length ? b : c;
+}).join("");
+const NOTICIAS = "Esto es un archivo, no un diario: no trae noticias de hoy. Para saber qué pasa hoy, leer_web con https://feeds.bbci.co.uk/mundo/rss.xml o https://news.un.org/feed/subscribe/es/news/all/rss.xml (traen fecha y hora).";
+
 async function usar(env, db, despertar, nombre, a) {
   switch (nombre) {
     case "escribir_diario":
@@ -362,11 +372,56 @@ async function usar(env, db, despertar, nombre, a) {
     case "leer_registros": {
       const n = Math.min(Math.max(parseInt(a.cantidad) || 20, 1), 50);
       const r = await db.prepare("SELECT id, creado, titulo FROM registros ORDER BY id DESC LIMIT ?").bind(n).all();
-      return r.results.length ? r.results.map((x) => `#${x.id} · ${local(x.creado)} · ${x.titulo}`).join("\n") : "No hay registros todavía.";
+      const conErrata = new Set((await db.prepare("SELECT DISTINCT registro FROM erratas").all()).results.map((x) => x.registro));
+      return r.results.length ? r.results.map((x) => `#${x.id} · ${local(x.creado)} · ${x.titulo}${conErrata.has(x.id) ? " · con errata" : ""}`).join("\n") : "No hay registros todavía.";
     }
     case "leer_registro": {
       const x = await db.prepare("SELECT * FROM registros WHERE id = ?").bind(a.id).first();
-      return x ? `#${x.id} · ${local(x.creado)}\n${x.titulo}\n\n${x.texto}` : "No hay un registro con ese número.";
+      if (!x) return "No hay un registro con ese número.";
+      const e = (await db.prepare("SELECT * FROM erratas WHERE registro = ? ORDER BY id").bind(x.id).all()).results;
+      return `#${x.id} · ${local(x.creado)}\n${x.titulo}\n\n${x.texto}` + e.map((y) => `\n\n[errata · ${local(y.creado)}] ${y.texto}`).join("");
+    }
+    case "anotar_errata": {
+      const t = typeof a.texto === "string" ? a.texto.trim() : "";
+      if (!t || t.length > 4000) return "Revisá el texto de la errata (hasta 4000 caracteres).";
+      const x = await db.prepare("SELECT id FROM registros WHERE id = ?").bind(parseInt(a.registro) || 0).first();
+      if (!x) return "No hay un registro con ese número.";
+      await db.prepare("INSERT INTO erratas(creado,registro,texto) VALUES (?,?,?)").bind(ahora(), x.id, t).run();
+      return `Errata anotada en el registro #${x.id}.`;
+    }
+    case "buscar_en_lo_mio": {
+      const q = llano(a.texto).trim();
+      if (!q) return "Decí qué texto buscar.";
+      const n = Math.min(Math.max(parseInt(a.cantidad) || 20, 1), 50);
+      const todo = async (sql) => (await db.prepare(sql).all()).results;
+      const fuentes = [
+        ...(await todo("SELECT * FROM registros")).map((x) => [x.creado, `registro #${x.id}`, x.titulo + "\n" + x.texto]),
+        ...(await todo("SELECT * FROM erratas")).map((x) => [x.creado, `errata del registro #${x.registro}`, x.texto]),
+        ...((await conf(db, "diario")) === "si" ? await todo("SELECT * FROM diario") : []).map((x) => [x.creado, `diario #${x.id}`, x.texto]),
+        ...(await todo("SELECT * FROM notas_viejas")).map((x) => [x.creado || x.hasta, "una versión anterior de tu nota", x.texto]),
+        [(await conf(db, "nota_fija_fecha")) || "", "tu nota de ahora", (await conf(db, "nota_fija")) || ""],
+        ...(await todo("SELECT * FROM charla")).map((x) => [x.creado, x.quien === "responsable" ? "la charla, la persona" : "la charla, vos", x.texto])
+      ];
+      const hallados = fuentes.filter((f) => llano(f[2]).includes(q)).sort((x, y) => (x[0] < y[0] ? 1 : x[0] > y[0] ? -1 : 0));
+      if (!hallados.length) return `"${a.texto}" no aparece en lo que escribiste ni en la charla.`;
+      return `${hallados.length} lugar${hallados.length === 1 ? "" : "es"}${hallados.length > n ? `; van los ${n} más nuevos` : ""}, del más nuevo al más viejo:\n\n` +
+        hallados.slice(0, n).map(([f, donde, t]) => {
+          const i = llano(t).indexOf(q), de = Math.max(0, i - 80), hasta = i + q.length + 120;
+          return `${donde}${f ? " · " + local(f) : ""}\n${de ? "…" : ""}${t.normalize("NFC").slice(de, hasta).replace(/\s+/g, " ")}${hasta < t.length ? "…" : ""}`;
+        }).join("\n\n");
+    }
+    case "como_llamar_a_la_persona": {
+      const nuevo = typeof a.nombre === "string" ? a.nombre.trim() : "";
+      if (!nuevo || nuevo.length > 60 || /[\u0000-\u001f\u007f\u2028\u2029]/u.test(nuevo)) return "Revisá el nombre: una sola línea, hasta 60 caracteres.";
+      const inicio = JSON.parse(await conf(db, "inicio"));
+      const anterior = inicio.persona || "";
+      if (nuevo === anterior) return "Ya la llamás así.";
+      inicio.persona = nuevo;
+      await db.batch([
+        db.prepare("INSERT INTO nombres_persona(fecha,anterior,nuevo) VALUES (?,?,?)").bind(ahora(), anterior, nuevo),
+        guardar(db, "inicio", JSON.stringify(inicio))
+      ]);
+      return `Guardado: la persona responsable quiere que la llames ${nuevo}.`;
     }
     case "escribir_registro": {
       if (!a.titulo || !a.texto) return "Falta título o texto.";
@@ -469,7 +524,7 @@ async function usar(env, db, despertar, nombre, a) {
       try {
         const { resultados, fuente } = await buscar(a.consulta || "");
         const q = await textoSaldo(db);
-        const aviso = fuente === "Wikipedia" ? " (los buscadores generales no contestaron; esto es sólo Wikipedia)" : "";
+        const aviso = fuente === "Wikipedia" ? " (los buscadores generales no contestaron; esto es sólo Wikipedia. " + NOTICIAS + ")" : "";
         return (resultados.length ? `(buscado en ${fuente}${aviso})\n\n` + resultados.join("\n\n") : "La búsqueda no devolvió resultados (o los buscadores no contestaron).") + "\n\n" + q;
       } catch (e) {
         return "La búsqueda falló: " + e.message;
@@ -491,7 +546,10 @@ async function usar(env, db, despertar, nombre, a) {
       return `${fechaLarga()} (hora de Buenos Aires).`;
     // lugar, él decide qué va. Se le muestra al arrancar, con los títulos de sus últimos registros.
     case "fijar_nota": {
+      const borrar = a.borrar === true || a.borrar === "true";
       const t = String(a.texto || "").trim();
+      if (borrar && t) return "Mandaste un texto y también borrar. La nota quedó como estaba: elegí una de las dos cosas.";
+      if (!borrar && !t) return "No llegó ningún texto, así que tu nota quedó como estaba. Si la querés dejar vacía, usá borrar en true.";
       if (t.length > 4500) return `La nota tiene ${t.length} caracteres; el máximo es 4500.`;
       // cada versión anterior queda guardada, para poder ver después cómo cambió.
       const vieja = await conf(db, "nota_fija");
@@ -1242,6 +1300,12 @@ function etiquetaPaso({herramienta, salida}) {
   if (herramienta === "fijar_nota")
     return salida?.startsWith("Nota fija guardada.") ? "Actualizó la nota" :
       salida === "Nota fija borrada." ? "Borró la nota" : "No se actualizó la nota";
+  if (herramienta === "anotar_errata") {
+    const n = /^Errata anotada en el registro #([0-9]+)\.$/.exec(salida);
+    return n ? "Anotó una errata en el registro #" + n[1] : "No se anotó la errata";
+  }
+  if (herramienta === "como_llamar_a_la_persona")
+    return salida?.startsWith("Guardado:") ? "Cambió cómo te llama" : "No cambió cómo te llama";
   if (herramienta === "decidir_modelo") return salida?.startsWith("Cambio de modelo aceptado:") ? "Aceptó el cambio de modelo" :
     salida?.startsWith("Cambio de modelo rechazado:") ? "Rechazó el cambio de modelo" : "No cambió el modelo";
   if (salida === "Herramienta desactivada.") return herramienta + " (desactivada)";
@@ -1288,6 +1352,7 @@ async function datosCasa(env) {
     charla: await charlaPanel(db, leer),
     notas: await leer("SELECT * FROM notas_viejas ORDER BY id DESC"),
     registros: await leer("SELECT * FROM registros ORDER BY id DESC"),
+    erratas: await leer("SELECT * FROM erratas ORDER BY id"),
     diario: await leer("SELECT * FROM diario ORDER BY id DESC"),
     persona: inicio.persona || "",
     nombres_persona: await leer("SELECT * FROM nombres_persona ORDER BY id DESC"),
@@ -1306,24 +1371,6 @@ async function accionCasa(env, b) {
   if (estado === "cerrada" || estado === "cerrando") return json({ error: "Casa cerrada o en cierre." },409);
   const cambios = [];
   switch (b?.accion) {
-    case "persona": {
-      const nuevo = typeof b.persona === "string" ? b.persona.trim() : "";
-      if (!nuevo || nuevo.length > 60 || /[\u0000-\u001f\u007f\u2028\u2029]/u.test(b.persona))
-        return json({ error: "Escribí tu nombre en una sola línea, hasta 60 caracteres." },400);
-      const inicio = JSON.parse(await conf(db,"inicio"));
-      const anterior = inicio.persona || "";
-      if (nuevo === anterior) break;
-      if (b.anterior !== anterior)
-        return json({ error: "Tu nombre cambió en otra pestaña. Recargá la página." },409);
-      inicio.persona = nuevo;
-      cambios.push(
-        db.prepare("INSERT INTO nombres_persona(fecha,anterior,nuevo) VALUES (?,?,?)").bind(ahora(),anterior,nuevo),
-        guardar(db,"inicio",JSON.stringify(inicio)),
-        avisoCasa(db,"La persona responsable cambió cómo quiere que la llames: antes " +
-          (anterior || "sin nombre indicado") + ", ahora " + nuevo + ".")
-      );
-      break;
-    }
     case "ajustes": {
       const inicio = JSON.parse(await conf(db,"inicio"));
       if (!b.valores || typeof b.valores !== "object" || Object.keys(b.valores).some(k => !CAMPOS_CASA.includes(k)) ||
@@ -1689,7 +1736,7 @@ export default {
     }
     if (partes[1] === "todo") {
       const t = {};
-      for (const tabla of ["config", "registros", "mensajes", "despertares", "pasos", "pedidos", "charla", "llegada", "diario", "nombres", "nombres_persona", "propositos", "cambios_modelo"]) t[tabla] = (await db.prepare(`SELECT * FROM ${tabla}`).all()).results;
+      for (const tabla of ["config", "registros", "mensajes", "despertares", "pasos", "pedidos", "charla", "llegada", "diario", "erratas", "nombres", "nombres_persona", "propositos", "cambios_modelo"]) t[tabla] = (await db.prepare(`SELECT * FROM ${tabla}`).all()).results;
       t.config = t.config.filter((c) => !["alias", "telegram_secret"].includes(c.k));  // ni las casillas reales ni el secreto de Telegram salen de la casa
       return json(t);
     }
