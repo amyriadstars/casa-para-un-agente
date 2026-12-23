@@ -88,15 +88,13 @@ document.documentElement.dataset.luz = luzGuardada() || luzDeLaHora();
   </section>
   <section id="condiciones">
     <div class="caja">
-      <h2>Nombre y propósito</h2>
+      <h2>Condiciones iniciales</h2>
+      <p class="ayuda">Lo que acordaron al despertarlo: su nombre, el tuyo, el propósito y su parte en la casa. Todo se puede cambiar desde la conversación, pidiéndoselo al agente.</p>
+      <p id="suNombre"></p>
       <p id="persona"></p>
-      <p class="ayuda">Si querés que te llame de otra manera, decíselo en la charla: lo cambia el agente.</p>
-      <details id="misCambios">
-        <summary>Historial de tu nombre</summary>
-        <div id="nombres_persona"></div>
-      </details>
-      <p class="ayuda">El agente elige su nombre. Puede proponer sumar algo al propósito. Vos decidís si lo confirmás.</p>
-      <div id="nombres"></div><p id="punta"></p><div id="propositos"></div><p id="trabajo"></p>
+      <p id="punta"></p><div id="propositos"></div>
+      <p class="ayuda">Al propósito se le puede sumar algo: el agente lo propone y vos lo confirmás acá.</p>
+      <p id="trabajo"></p>
     </div>
     <div class="caja">
       <h2>Modelo</h2>
@@ -108,7 +106,6 @@ document.documentElement.dataset.luz = luzGuardada() || luzDeLaHora();
         <p class="ayuda">El agente puede aceptar o rechazar en la charla o al despertar. Si acepta, el nuevo modelo se usa desde el próximo turno.</p>
         <button class="boton">Enviar propuesta</button>
       </form>
-      <div id="cambios_modelo"></div>
     </div>
     <form class="caja" id="ajustes">
       <h2>Lo que se puede cambiar</h2>
@@ -116,6 +113,10 @@ document.documentElement.dataset.luz = luzGuardada() || luzDeLaHora();
       <div class="fila" id="cantidades"></div><div id="permisos"></div>
       <button class="boton">Guardar cambios</button>
     </form>
+    <div class="caja">
+      <h2>Registro de cambios</h2>
+      <div id="registroCambios"></div>
+    </div>
     <div class="caja" id="acciones">
       <h2>Pausar o cerrar</h2>
       <p>La pausa frena los despertares automáticos. Podés seguir conversando desde acá.</p>
@@ -145,6 +146,19 @@ const campos = {
   navegador: ["Navegador real"], mirar_imagenes: ["Mirar imágenes"], diario: ["Escribir y leer el diario"]
 };
 let casa, ocupado = false;
+function registroDeCambios() {
+  const valor = v => v==="si" ? "sí" : v || "sin definir";
+  const de = (f,que,a,b,fin="") => ({ f, t: que+": "+valor(a)+" → "+valor(b)+fin });
+  const titulos = { trabajo:"Su parte en la casa", estado:"La casa" };
+  const filas = [
+    ...casa.nombres.map(x=>de(x.fecha,"Su nombre",x.anterior,x.nuevo)),
+    ...casa.nombres_persona.map(x=>de(x.fecha,"Cómo te llama",x.anterior,x.nuevo)),
+    ...casa.propositos.map(x=>({ f:x.fecha || x.creado, t:"Propósito, "+x.estado+": "+x.texto })),
+    ...casa.cambios_modelo.map(x=>de(x.fecha || x.creado,"Modelo",x.anterior,x.propuesto,", "+x.estado)),
+    ...casa.cambios.map(x=>de(x.fecha,titulos[x.que] || campos[x.que]?.[0] || x.que,x.anterior,x.nuevo))
+  ].sort((a,b)=>b.f.localeCompare(a.f));
+  lista("registroCambios",(p,x)=>elemento(p,"p",fecha(x.f)+" · "+x.t),filas);
+}
 function elemento(padre, tipo, texto) {
   const el = document.createElement(tipo);
   if (texto != null) el.textContent = texto;
@@ -363,8 +377,7 @@ function pintar() {
   $("modelo").replaceChildren(new Option("Elegí un modelo",""));
   for (const m of casa.modelos) if (m!==casa.modelo) $("modelo").add(new Option(m,m));
   $("proponer").hidden=cerrada || casa.cambios_modelo.some(x=>x.estado==="pendiente");
-  lista("cambios_modelo",(p,x)=>elemento(p,"p",fecha(x.creado)+" · "+x.anterior+" → "+x.propuesto+
-    " · "+x.estado+(x.fecha?" · "+fecha(x.fecha):"")));
+  registroDeCambios();
   $("fechaNota").textContent=casa.fechaNota?"Nota actual · "+fecha(casa.fechaNota):"Nota actual";
   $("nota").textContent=casa.nota || "Sin nota actual.";
   $("punta").textContent="Propósito inicial: "+(casa.punta || "abierto");
@@ -404,17 +417,17 @@ function pintar() {
   lista("turnosChat",actividad,charlas);
   lista("omitidos",actividad,casa.despertares.filter(x=>!x.pasos || x.motivo==="pausa"));
   $("persona").textContent="Te llama: "+(casa.persona || "sin nombre indicado");
-  $("misCambios").hidden=!casa.nombres_persona.length;
-  lista("nombres_persona",(p,x)=>elemento(p,"p",fecha(x.fecha)+" · "+(x.anterior || "Sin indicar")+" → "+x.nuevo));
-  lista("nombres",(p,x)=>elemento(p,"p",fecha(x.fecha)+" · "+x.anterior+" → "+x.nuevo));
+  $("suNombre").textContent="Se llama: "+(casa.nombre || "todavía sin nombre");
+  const enPie=casa.propositos.filter(x=>x.estado!=="rechazado");
+  $("propositos").hidden=!enPie.length;
   lista("propositos",(p,x)=>{
-    elemento(p,"p",fecha(x.fecha || x.creado)+" · "+x.estado+" · "+x.texto);
+    elemento(p,"p",(x.estado==="pendiente"?"Propone sumar: ":"Se sumó: ")+x.texto);
     if (!cerrada && x.estado==="pendiente") for (const aceptar of [true,false]) {
       const btn=elemento(p,"button",aceptar?"Confirmar":"Rechazar");
       btn.className="boton sec";
       btn.onclick=()=>accion({accion:"proposito",id:x.id,aceptar});
     }
-  });
+  },enPie);
   lista("pedidos",(p,x)=>{
     elemento(p,"p",x.centavos+" ¢ · "+x.para_que+" · "+x.estado);
     if (cerrada || x.estado!=="pendiente") return;

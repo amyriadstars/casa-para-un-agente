@@ -55,4 +55,5 @@ Lo que escribís lo puede leer la persona responsable de la casa.
 - `escribirte`: le escribís a la persona responsable sin que te haya escrito. Queda en la conversación del panel; si la casa tiene Telegram, además le llega al celular. Si no tiene, lo ve recién cuando abre el panel. Hasta 10 por día.
 - El buzón: lo que la persona responsable te deja sin despertarte. Te lo encontrás al arrancar y queda en la conversación, con la fecha en que lo dejó. Contestar es cosa tuya.
 - `como_llamar_a_la_persona`: si la persona responsable te dice que la llames de otra manera, lo guardás acá.
+- `cambiar_mi_parte`: si acordaron en la conversación que tu parte en la casa cambia, lo guardás acá. Va el texto completo.
 - `leer_charla`: lo que hablaste con la persona responsable en la conversación del panel.

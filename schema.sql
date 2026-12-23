@@ -109,3 +109,7 @@ CREATE TABLE IF NOT EXISTS buzon (
 CREATE TABLE IF NOT EXISTS ventanas (
   id INTEGER PRIMARY KEY, fecha TEXT NOT NULL, emoji TEXT NOT NULL, estado TEXT NOT NULL
 );
+-- Los cambios que no tienen tabla propia: su parte en la casa, los límites y permisos, las pausas.
+CREATE TABLE IF NOT EXISTS cambios (
+  id INTEGER PRIMARY KEY, fecha TEXT NOT NULL, que TEXT NOT NULL, anterior TEXT NOT NULL, nuevo TEXT NOT NULL
+);

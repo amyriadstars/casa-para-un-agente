@@ -220,6 +220,7 @@ const HERR = [
   fn("escribir_diario", escritura.escribir_diario.es, {texto:{type:"string"}}, ["texto"]),
   fn("cambiar_nombre", "Elegí otro nombre. El anterior queda con fecha.", {nombre:{type:"string"}}, ["nombre"]),
   fn("proponer_proposito", "Proponé agregar una línea al propósito. Requiere confirmación de la persona.", {texto:{type:"string"}}, ["texto"]),
+  fn("cambiar_mi_parte", "Guarda un cambio en tu parte en esta casa, cuando lo acordaste con la persona responsable en la conversación. Va el texto completo, que reemplaza al anterior; el anterior queda con fecha.", {texto:{type:"string"}}, ["texto"]),
   fn("leer_registros", "La lista de tus registros, del más nuevo al más viejo.", { cantidad: { type: "integer", description: "cuántos (hasta 50)" } }),
   fn("leer_registro", "Un registro entero.", { id: { type: "integer" } }, ["id"]),
   fn("escribir_registro", escritura.escribir_registro.es, { titulo: { type: "string" }, texto: { type: "string" } }, ["titulo", "texto"]),
@@ -372,6 +373,16 @@ async function usar(env, db, despertar, nombre, a) {
       if (await db.prepare("SELECT id FROM propositos WHERE estado='pendiente'").first()) return "Ya hay una propuesta pendiente.";
       await db.prepare("INSERT INTO propositos(creado,texto) VALUES (?,?)").bind(ahora(),a.texto.trim()).run();
       return "Propuesta pendiente de confirmación en el panel.";
+    }
+    case "cambiar_mi_parte": {
+      const nuevo = typeof a.texto === "string" ? a.texto.trim() : "";
+      if (!nuevo || nuevo.length > 1500) return "Revisá el texto (hasta 1500 caracteres).";
+      const inicio = JSON.parse(await conf(db, "inicio"));
+      const anterior = inicio.trabajo || "";
+      if (nuevo === anterior) return "Ya es así.";
+      inicio.trabajo = nuevo;
+      await db.batch([anotarCambio(db, "trabajo", anterior, nuevo), guardar(db, "inicio", JSON.stringify(inicio))]);
+      return "Guardado: tu parte en esta casa es " + nuevo;
     }
     case "leer_registros": {
       const n = Math.min(Math.max(parseInt(a.cantidad) || 20, 1), 50);
@@ -1351,6 +1362,10 @@ async function estadoPanel(env, db) {
 const CAMPOS_CASA = ["asignacion", "ahorro_dias", "tope_casa_dia", "horas_base", "pasos_max",
   "elige_reloj", "web", "navegador", "mirar_imagenes", "diario"];
 
+function anotarCambio(db, que, anterior, nuevo) {
+  return db.prepare("INSERT INTO cambios(fecha,que,anterior,nuevo) VALUES (?,?,?,?)").bind(ahora(), que, String(anterior ?? ""), String(nuevo));
+}
+
 function avisoCasa(db, texto) {
   return db.prepare(`INSERT INTO config(k,v) VALUES ('novedades',?)
     ON CONFLICT(k) DO UPDATE SET v=trim(config.v || char(10) || excluded.v)`).bind(texto);
@@ -1372,6 +1387,8 @@ function etiquetaPaso({herramienta, salida}) {
   }
   if (herramienta === "como_llamar_a_la_persona")
     return salida?.startsWith("Guardado:") ? "Cambió cómo te llama" : "No cambió cómo te llama";
+  if (herramienta === "cambiar_mi_parte")
+    return salida?.startsWith("Guardado:") ? "Cambió su parte en la casa" : "No cambió su parte en la casa";
   if (herramienta === "mi_ventana") return salida?.startsWith("Listo.") ? "Cambió su ventana" : "Miró su ventana";
   if (herramienta === "decidir_modelo") return salida?.startsWith("Cambio de modelo aceptado:") ? "Aceptó el cambio de modelo" :
     salida?.startsWith("Cambio de modelo rechazado:") ? "Rechazó el cambio de modelo" : "No cambió el modelo";
@@ -1455,6 +1472,7 @@ async function datosCasa(env) {
     modelo: c.modelo, modelos: MODELOS, maceta: macetaConModelo(c.modelo, inicio.idioma),
     cambios_modelo: await leer("SELECT * FROM cambios_modelo ORDER BY id DESC"),
     propositos: await leer("SELECT * FROM propositos ORDER BY id DESC"),
+    cambios: await leer("SELECT * FROM cambios ORDER BY id DESC"),
     pedidos: await leer("SELECT * FROM pedidos ORDER BY id DESC"),
     despertares: await leer("SELECT id,inicio,fin,motivo,pasos,costo,final FROM despertares ORDER BY id DESC")
   };
@@ -1477,7 +1495,7 @@ async function accionCasa(env, b) {
         const v = typeof valores[k] === "boolean" ? (valores[k] ? "si" : "no") : String(valores[k]);
         const anterior = await conf(db,k);
         if (anterior === v) continue;
-        cambios.push(guardar(db,k,v));
+        cambios.push(guardar(db,k,v), anotarCambio(db,k,anterior,v));
         lista.push(k + ": " + anterior + " → " + v);
         if (k === "elige_reloj" && v === "no") cambios.push(guardar(db,"sin_reloj",0), guardar(db,"proximo",""));
       }
@@ -1503,9 +1521,11 @@ async function accionCasa(env, b) {
       break;
     }
     case "pausar":
-    case "reanudar":
-      cambios.push(guardar(db,"estado_casa",b.accion === "pausar" ? "pausada" : "activa"));
+    case "reanudar": {
+      const nuevo = b.accion === "pausar" ? "pausada" : "activa";
+      if (nuevo !== estado) cambios.push(guardar(db,"estado_casa",nuevo), anotarCambio(db,"estado",estado,nuevo));
       break;
+    }
     case "cerrar": {
       if (b.confirmar !== true) return json({error:"Confirmá el cierre."},400);
       await acreditar(db);
@@ -1523,7 +1543,7 @@ async function accionCasa(env, b) {
       if (!resultado.pasos) {
         return json({error:"El último despertar no arrancó. La casa sigue abierta."},409);
       }
-      cambios.push(guardar(db,"estado_casa","cerrada"),guardar(db,"reloj","apagado"),
+      cambios.push(anotarCambio(db,"estado",estado,"cerrada"),guardar(db,"estado_casa","cerrada"),guardar(db,"reloj","apagado"),
         guardar(db,"proximo",""),guardar(db,"despertar_por_mensaje",0));
       break;
     }
@@ -1561,6 +1581,7 @@ function pasoLocal(tools, paso, motivo, pendiente, aceptar) {
     ["mi_ventana",{emoji:"🌵",estado:"probando la ventana"}],
     ["escribirte",{texto:"Contesto lo del buzón."}],
     ["proponer_proposito",{texto:"Explorar la casa de prueba"}],
+    ["cambiar_mi_parte",{texto:"Traer un dato por día"}],
     ["escribir_registro",{titulo:"Prueba",texto:"Registro local"}]
   ];
   if (pendiente) acciones.push(["decidir_modelo",{id:pendiente.id, aceptar}]);
@@ -1894,7 +1915,7 @@ export default {
     }
     if (partes[1] === "todo") {
       const t = {};
-      for (const tabla of ["config", "registros", "mensajes", "despertares", "pasos", "pedidos", "charla", "llegada", "diario", "erratas", "nombres", "nombres_persona", "propositos", "cambios_modelo", "buzon", "ventanas"]) t[tabla] = (await db.prepare(`SELECT * FROM ${tabla}`).all()).results;
+      for (const tabla of ["config", "registros", "mensajes", "despertares", "pasos", "pedidos", "charla", "llegada", "diario", "erratas", "nombres", "nombres_persona", "propositos", "cambios_modelo", "cambios", "buzon", "ventanas"]) t[tabla] = (await db.prepare(`SELECT * FROM ${tabla}`).all()).results;
       t.config = t.config.filter((c) => !["alias", "telegram_secret"].includes(c.k));  // ni las casillas reales ni el secreto de Telegram salen de la casa
       return json(t);
     }
