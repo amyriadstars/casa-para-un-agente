@@ -1,7 +1,7 @@
 import CASA_HTML from "../panel/casa.html";
 // La casa del kit. El reloj nace APAGADO: se prende al aprobar la primera nota.
-import MACETA from "../maceta.md";
-import MACETA_EN from "../maceta.en.md";
+import BORRA from "../borra.md";
+import BORRA_EN from "../borra.en.md";
 import HERRAMIENTAS from "../herramientas.md";
 import puppeteer from "@cloudflare/puppeteer";
 import PANEL_HTML from "../panel/index.html";
@@ -827,11 +827,11 @@ async function sistema(db) {
   )].join("\n\n");
 }
 
-const maceta = idioma => idioma === "en" ? MACETA_EN : MACETA;
-const macetaConModelo = (modelo, idioma) => maceta(idioma).replace("{modelo}", modelo);
+const borra = idioma => idioma === "en" ? BORRA_EN : BORRA;
+const borraConModelo = (modelo, idioma) => borra(idioma).replace("{modelo}", modelo);
 
 function sistemaBase(modelo, idioma) {
-  return `${macetaConModelo(modelo, idioma)}\n\n---\n\n# Archivo de herramientas\n\n${manualHerramientas(idioma)}`;
+  return `${borraConModelo(modelo, idioma)}\n\n---\n\n# Archivo de herramientas\n\n${manualHerramientas(idioma)}`;
 }
 
 // El bucle de pensar, para los despertares y para las charlas. Las charlas las paga la casa
@@ -1347,7 +1347,7 @@ async function conversar(req, env, url) {
   }
   const cambios = [];
   if (!filas.length) cambios.push(evento(db, "origen", {
-    inicio: i, condiciones: estado.condiciones, base: maceta(i.idioma), herramientas: manualHerramientas(i.idioma), modelo: i.modelo, sistema, limite
+    inicio: i, condiciones: estado.condiciones, base: borra(i.idioma), herramientas: manualHerramientas(i.idioma), modelo: i.modelo, sistema, limite
   }));
   cambios.push(evento(db, "turno", { mensajes: mensajes.slice(desde), dialogo, nota, devuelve: vista.nota ? vista.revision : null }));
   await db.batch(cambios);
@@ -1358,10 +1358,10 @@ async function estadoPanel(env, db) {
   const leer = async (k) => { try { return JSON.parse((await conf(db, k)) || "null"); } catch { return null; } };
   // Una llegada iniciada en otra versión conserva su sistema hasta que cambien las condiciones.
   const guardado = await db.prepare("SELECT datos FROM llegada WHERE tipo IN ('origen','cambio') ORDER BY id DESC LIMIT 1").first();
-  const macetaGuardada = guardado ? JSON.parse(guardado.datos).sistema?.split("\n\n---\n\n# Archivo de herramientas")[0] : null;
+  const borraGuardada = guardado ? JSON.parse(guardado.datos).sistema?.split("\n\n---\n\n# Archivo de herramientas")[0] : null;
   return {
-    macetaGuardada,
-    macetas: Object.fromEntries(["es","en","pt","elige"].map(idioma => [idioma, maceta(idioma)])),
+    borraGuardada,
+    borras: Object.fromEntries(["es","en","pt","elige"].map(idioma => [idioma, borra(idioma)])),
     inicio: (await leer("inicio")) || INICIO_FABRICA,
     guardado: !!(await conf(db, "inicio")),
     condiciones: await leer("condiciones"),
@@ -1484,7 +1484,7 @@ async function datosCasa(env) {
     persona: inicio.persona || "",
     nombres_persona: await leer("SELECT * FROM nombres_persona ORDER BY id DESC"),
     nombres: await leer("SELECT * FROM nombres ORDER BY id DESC"),
-    modelo: c.modelo, modelos: MODELOS, maceta: macetaConModelo(c.modelo, inicio.idioma),
+    modelo: c.modelo, modelos: MODELOS, borra: borraConModelo(c.modelo, inicio.idioma),
     cambios_modelo: await leer("SELECT * FROM cambios_modelo ORDER BY id DESC"),
     propositos: await leer("SELECT * FROM propositos ORDER BY id DESC"),
     cambios: await leer("SELECT * FROM cambios ORDER BY id DESC"),
@@ -1660,7 +1660,7 @@ async function panel(req, env, url, partes) {
         if (revision !== vista.revision) return json({ error: "El panel cambió. Actualizá la página." }, 409);
         const aviso = "La persona actualizó las condiciones. Revisá la configuración antes de escribir la nota.";
         cambios.push(evento(db, "cambio", {
-          inicio: valores, modelo: valores.modelo, base: maceta(valores.idioma), sistema: sistemaInicial(valores),
+          inicio: valores, modelo: valores.modelo, base: borra(valores.idioma), sistema: sistemaInicial(valores),
           dialogo: [{ quien: "casa", texto: aviso }],
           mensajes: [{ role: "system", content: aviso }]
         }));

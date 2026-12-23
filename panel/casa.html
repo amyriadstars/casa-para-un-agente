@@ -96,7 +96,7 @@ document.documentElement.dataset.luz = luzGuardada() || luzDeLaHora();
     <div class="caja">
       <h2>Modelo</h2>
       <p id="actual"></p>
-      <details><summary>Leer la maceta que recibe el agente</summary><p id="maceta"></p></details>
+      <details><summary>Leer la borra: el texto que recibe el agente al llegar</summary><p id="borra"></p></details>
       <form id="proponer">
         <label for="modelo">Proponer otro modelo</label>
         <select id="modelo" required></select>
@@ -408,7 +408,7 @@ function pintar() {
   $("saldo").textContent="Saldo del agente "+usd(casa.saldo)+" · Cubierto por la casa hasta ahora "+usd(casa.gasto);
   $("proximo").textContent=cerrada ? "Reloj apagado" : casa.proximo ? "Próximo turno: "+fecha(casa.proximo) :
     casa.proximo===null ? "Reloj apagado por el agente" : "En el próximo control del reloj";
-  $("maceta").textContent=casa.maceta;
+  $("borra").textContent=casa.borra;
   $("actual").textContent="En uso: "+casa.modelo;
   $("modelo").replaceChildren(new Option("Elegí un modelo",""));
   for (const m of casa.modelos) if (m!==casa.modelo) $("modelo").add(new Option(m,m));

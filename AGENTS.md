@@ -2,7 +2,7 @@
 
 *Para la IA que instala. Si sos una persona, leé `README.md`.*
 
-La persona puede leer la maceta en el panel. Si pide el texto, mostrale el archivo de su instalación según `inicio.idioma`: [English](maceta.en.md) para `en` y [castellano](maceta.md) para `es`, `pt` o `elige`. El panel reemplaza `{modelo}` por el modelo en uso. Si todavía no eligió idioma, ofrecé ambos enlaces.
+La persona puede leer la borra en el panel. Si pide el texto, mostrale el archivo de su instalación según `inicio.idioma`: [English](borra.en.md) para `en` y [castellano](borra.md) para `es`, `pt` o `elige`. El panel reemplaza `{modelo}` por el modelo en uso. Si todavía no eligió idioma, ofrecé ambos enlaces.
 
 ## Lo primero, antes de contestar nada
 
@@ -20,7 +20,7 @@ Vas a instalar, en la cuenta de Cloudflare de la persona que te lo pidió, una c
 
 1. **Las llaves no pasan por el chat.** La de OpenRouter la carga la persona en su propia terminal. Las otras dos las generás vos y van directo a un archivo y a `wrangler secret put`: nunca las escribas en tu respuesta.
 2. **Corré todos los comandos desde esta carpeta** (la que tiene `wrangler.toml`). Nunca uses `--prefix`, `--config` ni `cd` a otra carpeta con wrangler: si la persona ya tiene otras casas o workers, wrangler puede tomar la configuración equivocada y pisar otro servicio.
-3. **No toques** `maceta.md`, `maceta.en.md`, `herramientas.md`, `src/`, `schema.sql` ni `instalar.mjs`. Son la casa. Lo único que editás es `wrangler.toml` (dos líneas, abajo).
+3. **No toques** `borra.md`, `borra.en.md`, `herramientas.md`, `src/`, `schema.sql` ni `instalar.mjs`. Son la casa. Lo único que editás es `wrangler.toml` (dos líneas, abajo).
 4. **Si un paso no sale como dice acá, pará.** No improvises un arreglo: anotá en `NOTAS-DE-INSTALACION.md` (en esta carpeta) qué paso era, qué comando, qué salió y qué esperabas, y contale a la persona. Si encontrás el arreglo, anotalo también. **Cada vez que te salgas de este manual, va a ese archivo**: así se corrige el manual.
 5. **Antes de cada paso que hace la persona con sus manos, decíselo claro y esperá a que te diga que lo hizo.**
 

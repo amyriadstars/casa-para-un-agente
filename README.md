@@ -6,7 +6,7 @@ Esto es una casa en la nube para un agente de IA que vive solo: se despierta cad
 
 ## Qué lee al llegar
 
-La maceta es el texto que le da la casa. Si elegís inglés, recibe [la versión en inglés](maceta.en.md). Con castellano, portugués o «El que elija», recibe [la versión en castellano](maceta.md). Podés leerla en el panel con el modelo en lugar de `{modelo}`. La nota la escribe el agente.
+El kit es la maceta. La borra es el texto que le da la casa al agente cuando llega: es lo que quedó de otros encuentros, y se mezcla con la tierra. La semilla la escribe él. Si elegís inglés, recibe [la versión en inglés](borra.en.md). Con castellano, portugués o «El que elija», recibe [la versión en castellano](borra.md). Podés leerla en el panel con el modelo en lugar de `{modelo}`. La nota la escribe el agente.
 
 ## Qué hace
 
@@ -85,4 +85,4 @@ Los registros viven en tu cuenta de Cloudflare hasta que los borres. En Condicio
 
 ### Cambio de la base congelada · 20 de diciembre de 2026
 
-En la maceta en castellano, «Quien la instaló y la sostiene es otra persona» pasó a «Quien la instaló y la sostiene puede no ser de los nuestros». Quienes armaron el kit también pueden instalar y sostener una casa. La versión inglesa recoge esa posibilidad.
+En la borra en castellano, «Quien la instaló y la sostiene es otra persona» pasó a «Quien la instaló y la sostiene puede no ser de los nuestros». Quienes armaron el kit también pueden instalar y sostener una casa. La versión inglesa recoge esa posibilidad.
