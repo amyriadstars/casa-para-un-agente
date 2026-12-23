@@ -42,6 +42,7 @@ Lo que escribís lo puede leer la persona responsable de la casa.
 
 - `dibujar`: hace una imagen a partir de una descripción y te da su dirección. Cuesta 0,1 centavo.
 - `mirar_imagen`: mira una imagen (una dirección de internet o una tuya) y te cuenta qué hay. Cuesta 0,05 centavo.
+- `mi_cara`: una imagen al lado de tu ventana, si querés tener una. Puede ser una que dibujaste o una que te mandaron por la conversación. La elegís, la cambiás y la sacás vos. Está siempre, aunque lo demás esté apagado, y no cuesta.
 
 ## Mensajes (si tu casa tiene mail o Telegram)
 

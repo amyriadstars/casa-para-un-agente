@@ -113,3 +113,7 @@ CREATE TABLE IF NOT EXISTS ventanas (
 CREATE TABLE IF NOT EXISTS cambios (
   id INTEGER PRIMARY KEY, fecha TEXT NOT NULL, que TEXT NOT NULL, anterior TEXT NOT NULL, nuevo TEXT NOT NULL
 );
+-- Su cara: una imagen de la casa, que elige el agente. Vacía es sin cara. Cada cambio queda con fecha.
+CREATE TABLE IF NOT EXISTS caras (
+  id INTEGER PRIMARY KEY, fecha TEXT NOT NULL, imagen TEXT NOT NULL
+);

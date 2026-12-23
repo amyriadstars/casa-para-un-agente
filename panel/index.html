@@ -71,6 +71,7 @@
     <label class="chk"><input type="checkbox" id="web"> <span>Leer y buscar en la web</span></label>
     <label class="chk"><input type="checkbox" id="navegador"> <span>Navegador real<small id="navegador-pie">para páginas que arman el texto con código; sin esto, muchas páginas le llegan vacías. Cuesta un poco más por página.</small></span></label>
     <label class="chk"><input type="checkbox" id="mirar_imagenes"> <span>Mirar imágenes<small id="mirar-pie">costo aparte: lo hace otro modelo</small></span></label>
+    <label class="chk"><input type="checkbox" id="imagenes"> <span>Dibujar<small id="dibujar-pie">hace imágenes a partir de una descripción. Cuesta 0,1 centavo cada una, de su presupuesto</small></span></label>
   </div>
   <div class="caja">
     <h2>Cómo te avisa</h2>
@@ -146,7 +147,7 @@
   const NOMBRES = { "deepseek/deepseek-v4.1-flash-1017": "DeepSeek V4.1 Flash", "z-ai/glm-5.3-flash": "GLM 5.3 Flash", "qwen/qwen3.8-flash": "Qwen 3.8 Flash", "xiaomi/mimo-v2.6-flash": "MiMo V2.6 Flash" };
   const TEXTOS = ["persona", "idioma", "nombre", "punta", "trabajo", "modelo"];
   const NUMEROS = ["asignacion", "ahorro_dias", "tope_casa_dia", "horas_base", "pasos_max"];
-  const MARCAS = ["elige_reloj", "web", "navegador", "mirar_imagenes", "diario"];
+  const MARCAS = ["elige_reloj", "web", "navegador", "mirar_imagenes", "imagenes", "diario"];
   let estado = null;
 
   function ir(p) {
@@ -190,6 +191,7 @@
     MARCAS.forEach((k) => $(k).checked = !!i[k]);
     for (const k of [...TEXTOS,...NUMEROS,...MARCAS]) $(k).oninput = mostrarMaceta;
     mostrarMaceta();
+    if (!e.disponible.imagenes) { $("imagenes").checked = false; $("imagenes").disabled = true; $("dibujar-pie").textContent = "tu cuenta de Cloudflare no tiene el servicio que dibuja: pedíselo a la IA que instaló la casa"; }
     if (!e.disponible.mirar_imagenes) { $("mirar_imagenes").checked = false; $("mirar_imagenes").disabled = true; $("mirar-pie").textContent = "tu cuenta de Cloudflare no tiene el servicio que mira las imágenes: pedíselo a la IA que instaló la casa"; }
     if (!e.disponible.navegador) { $("navegador").checked = false; $("navegador").disabled = true; $("navegador-pie").textContent = "tu cuenta de Cloudflare no tiene el navegador habilitado: pedíselo a la IA que instaló la casa"; }
     $("telegram-si").style.display = e.telegram ? "" : "none";
@@ -214,7 +216,7 @@
       ["Propósito inicial", i.punta || "ninguno"], ["Trabajo", i.trabajo || "ninguno"],
       ["Presupuesto", `${usd(i.asignacion)} por día, ahorra hasta ${i.ahorro_dias} días; cubrís aparte ${usd(i.tope_casa_dia)} por día`],
       ["Modelo", NOMBRES[i.modelo] || i.modelo], ["Ritmo", `cada ${i.horas_base} horas; elige su reloj: ${s(i.elige_reloj)}; hasta ${i.pasos_max} pasos`],
-      ["Herramientas", [i.web && "web", i.navegador && "navegador real", i.mirar_imagenes && "mirar imágenes"].filter(Boolean).join(", ") || "ninguna"],
+      ["Herramientas", [i.web && "web", i.navegador && "navegador real", i.mirar_imagenes && "mirar imágenes", i.imagenes && "dibujar"].filter(Boolean).join(", ") || "ninguna"],
       ["Diario", s(i.diario)], ["Te avisa por", estado.telegram ? "el panel y Telegram" : "sólo el panel"],
     ];
     $("resumen").innerHTML = "";

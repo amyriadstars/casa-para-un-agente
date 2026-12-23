@@ -216,6 +216,7 @@ const EN_LA_VENTANA = ["🌵","🌱","🌻","🍄","🌾","🐌","🐈","🐦","
 
 const HERR = [
   fn("mi_ventana", "Lo que se ve en la ventana de tu casa cuando la persona responsable abre el panel: un emoji de la lista y una línea de hasta 60 caracteres. Lo elegís vos y las dos cosas son opcionales. Sin nada, te dice cómo está. Un texto vacío saca esa parte.", { emoji: { type: "string", enum: ["", ...EN_LA_VENTANA] }, estado: { type: "string" } }),
+  fn("mi_cara", "La cara que se ve al lado de tu ventana en el panel. Es opcional y la elegís vos: una imagen que ya esté en tu casa, hecha por vos o recibida en la conversación. Va su nombre o su dirección. Sin nada, te dice cómo está; con un texto vacío, la sacás. La anterior queda con fecha.", { imagen: { type: "string" } }),
   fn("leer_diario", "Sin id, lista tus últimas entradas. Con id, lee una completa.", {id:{type:"integer"}}),
   fn("escribir_diario", escritura.escribir_diario.es, {texto:{type:"string"}}, ["texto"]),
   fn("cambiar_nombre", "Elegí otro nombre. El anterior queda con fecha.", {nombre:{type:"string"}}, ["nombre"]),
@@ -437,6 +438,16 @@ async function usar(env, db, despertar, nombre, a) {
         guardar(db, "inicio", JSON.stringify(inicio))
       ]);
       return `Guardado: la persona responsable quiere que la llames ${nuevo}.`;
+    }
+    case "mi_cara": {
+      const antes = await cara(db);
+      if (a.imagen === undefined || a.imagen === null) return antes ? `Tu cara es la imagen ${antes}: ${await urlCasa(db)}/imagen/${antes}` : "No tenés ninguna cara puesta.";
+      const pedida = String(a.imagen).trim(), nueva = FOTO.exec(pedida)?.[1] || pedida;
+      if (nueva === antes) return "Tu cara queda como estaba.";
+      if (nueva && !(await db.prepare("SELECT 1 FROM imagenes WHERE id = ?").bind(nueva).first()))
+        return "Esa imagen no está en tu casa. Sirve el nombre o la dirección de una que hayas dibujado o que te hayan mandado por la conversación. Tu cara quedó como estaba.";
+      await db.prepare("INSERT INTO caras(fecha,imagen) VALUES (?,?)").bind(ahora(), nueva).run();
+      return nueva ? "Listo. Esa es tu cara en el panel." : "Listo. Tu ventana queda sin cara al lado.";
     }
     case "mi_ventana": {
       const antes = await ventana(db);
@@ -694,6 +705,7 @@ function modeloPendiente(db) {
   return db.prepare("SELECT * FROM cambios_modelo WHERE estado='pendiente'").first();
 }
 
+const cara = async (db) => (await db.prepare("SELECT imagen FROM caras ORDER BY id DESC LIMIT 1").first())?.imagen || "";
 async function ventana(db) {
   return (await db.prepare("SELECT emoji,estado,fecha FROM ventanas ORDER BY id DESC LIMIT 1").first()) || { emoji: "", estado: "", fecha: null };
 }
@@ -1091,7 +1103,7 @@ const INICIO_FABRICA = {
   persona: "", idioma: "es", nombre: "", punta: "", trabajo: "",
   asignacion: 0.10, ahorro_dias: AHORRO_DIAS, tope_casa_dia: TOPE_CASA_DIA, modelo: MODELOS[0],
   horas_base: HORAS_BASE, elige_reloj: true, pasos_max: PASOS_MAX,
-  web: true, navegador: true, mirar_imagenes: true, diario: false,
+  web: true, navegador: true, mirar_imagenes: true, imagenes: true, diario: false,
 };
 // Estricto: cada campo con su tipo, sin convertir; nada que no esté en la lista; y lo que
 // la cuenta no tiene (el navegador, la IA que mira imágenes) no se puede prender.
@@ -1117,11 +1129,12 @@ function revisarInicio(b, env) {
   v.modelo = MODELOS.includes(b.modelo) ? b.modelo : (e.push("modelo: uno de la lista"), MODELOS[0]);
   numero("asignacion", 0, 2); numero("ahorro_dias", 1, 30, true); numero("tope_casa_dia", 0, 2);
   numero("horas_base", 1, 72); numero("pasos_max", 5, 60, true);
-  ["elige_reloj", "web", "navegador", "mirar_imagenes", "diario"].forEach(si);
+  ["elige_reloj", "web", "navegador", "mirar_imagenes", "imagenes", "diario"].forEach(si);
   if ("acepto" in b && typeof b.acepto !== "boolean") e.push("acepto: tiene que ser true o false");
   if (v.navegador && !v.web) e.push("navegador: necesita la web prendida");
   if (v.navegador && !env.BROWSER) e.push("navegador: esta cuenta de Cloudflare no lo tiene");
   if (v.mirar_imagenes && !env.AI) e.push("mirar_imagenes: esta cuenta de Cloudflare no tiene la IA que mira imágenes");
+  if (v.imagenes && !env.AI) e.push("imagenes: esta cuenta de Cloudflare no tiene la IA que dibuja");
   return { errores: e, valores: v };
 }
 const CONSIGNA = `Acabás de llegar a esta casa. Hay alguien que te recibe.
@@ -1355,12 +1368,12 @@ async function estadoPanel(env, db) {
     condiciones_version: CONDICIONES_VERSION,
     cerrado: (await conf(db, "inicio_cerrado")) === "1",
     telegram: await telegramListo(env, db),
-    disponible: { mirar_imagenes: !!env.AI, navegador: !!env.BROWSER },
+    disponible: { mirar_imagenes: !!env.AI, imagenes: !!env.AI, navegador: !!env.BROWSER },
     modelos: MODELOS,
   };
 }
 const CAMPOS_CASA = ["asignacion", "ahorro_dias", "tope_casa_dia", "horas_base", "pasos_max",
-  "elige_reloj", "web", "navegador", "mirar_imagenes", "diario"];
+  "elige_reloj", "web", "navegador", "mirar_imagenes", "imagenes", "diario"];
 
 function anotarCambio(db, que, anterior, nuevo) {
   return db.prepare("INSERT INTO cambios(fecha,que,anterior,nuevo) VALUES (?,?,?,?)").bind(ahora(), que, String(anterior ?? ""), String(nuevo));
@@ -1389,6 +1402,7 @@ function etiquetaPaso({herramienta, salida}) {
     return salida?.startsWith("Guardado:") ? "Cambió cómo te llama" : "No cambió cómo te llama";
   if (herramienta === "cambiar_mi_parte")
     return salida?.startsWith("Guardado:") ? "Cambió su parte en la casa" : "No cambió su parte en la casa";
+  if (herramienta === "mi_cara") return salida?.startsWith("Listo.") ? "Cambió su cara" : "Miró su cara";
   if (herramienta === "mi_ventana") return salida?.startsWith("Listo.") ? "Cambió su ventana" : "Miró su ventana";
   if (herramienta === "decidir_modelo") return salida?.startsWith("Cambio de modelo aceptado:") ? "Aceptó el cambio de modelo" :
     salida?.startsWith("Cambio de modelo rechazado:") ? "Rechazó el cambio de modelo" : "No cambió el modelo";
@@ -1445,7 +1459,7 @@ async function datosCasa(env) {
   const inicio = JSON.parse(c.inicio);
   const ajustes = {};
   for (const k of CAMPOS_CASA)
-    ajustes[k] = typeof inicio[k] === "boolean" ? c[k] === "si" : Number(c[k]);
+    ajustes[k] = typeof INICIO_FABRICA[k] === "boolean" ? c[k] === "si" : Number(c[k]);
   const fallos = await leer(`SELECT inicio,motivo,CASE WHEN fin IS NULL THEN 'incompleto'
     WHEN final LIKE '(sin saldo%' THEN 'sin saldo' ELSE 'falló el modelo' END AS error
     FROM despertares WHERE fin IS NULL OR final LIKE '(error%' OR final LIKE '(sin saldo%' ORDER BY id DESC LIMIT 5`);
@@ -1456,11 +1470,12 @@ async function datosCasa(env) {
     })) }, null, 2);
   return { estado, ajustes, informe, nombre: c.nombre, punta: inicio.punta, trabajo: inicio.trabajo,
     proximo: c.sin_reloj === "1" ? null : c.proximo, saldo: Number(c.saldo), nota: c.nota_fija, fechaNota: c.nota_fija_fecha || null,
-    gasto: Number(c.gasto_casa), disponible: { navegador: !!env.BROWSER, mirar_imagenes: !!env.AI },
+    gasto: Number(c.gasto_casa), disponible: { navegador: !!env.BROWSER, mirar_imagenes: !!env.AI, imagenes: !!env.AI },
     charla: await charlaPanel(db, leer),
     buzon: await sinAbrir(db),
     ventana: await ventana(db),
     ventanas: await leer("SELECT * FROM ventanas ORDER BY id DESC"),
+    caras: await leer("SELECT * FROM caras ORDER BY id DESC"),
     despierto: await despierto(db),
     notas: await leer("SELECT * FROM notas_viejas ORDER BY id DESC"),
     registros: await leer("SELECT * FROM registros ORDER BY id DESC"),
@@ -1493,7 +1508,7 @@ async function accionCasa(env, b) {
       const lista = [];
       for (const k of CAMPOS_CASA) {
         const v = typeof valores[k] === "boolean" ? (valores[k] ? "si" : "no") : String(valores[k]);
-        const anterior = await conf(db,k);
+        const anterior = await conf(db,k) || (typeof valores[k] === "boolean" ? "no" : "");  // un permiso que la casa no conocía está apagado
         if (anterior === v) continue;
         cambios.push(guardar(db,k,v), anotarCambio(db,k,anterior,v));
         lista.push(k + ": " + anterior + " → " + v);
@@ -1579,6 +1594,7 @@ function pasoLocal(tools, paso, motivo, pendiente, aceptar) {
     ["escribir_diario",{texto:"Entrada de prueba"}],
     ["cambiar_nombre",{nombre:"Ensayo"}],
     ["mi_ventana",{emoji:"🌵",estado:"probando la ventana"}],
+    ["mi_cara",{imagen:"caradeprueba"}],
     ["escribirte",{texto:"Contesto lo del buzón."}],
     ["proponer_proposito",{texto:"Explorar la casa de prueba"}],
     ["cambiar_mi_parte",{texto:"Traer un dato por día"}],
@@ -1651,7 +1667,7 @@ async function panel(req, env, url, partes) {
       }
       for (const k of ["nombre", "asignacion", "ahorro_dias", "tope_casa_dia", "modelo", "horas_base", "pasos_max"])
         cambios.push(guardar(db, k, valores[k]));
-      for (const k of ["elige_reloj", "web", "navegador", "mirar_imagenes", "diario"])
+      for (const k of ["elige_reloj", "web", "navegador", "mirar_imagenes", "imagenes", "diario"])
         cambios.push(guardar(db, k, valores[k] ? "si" : "no"));
       if (b.acepto === true) cambios.push(guardar(db, "condiciones", JSON.stringify({ fecha: ahora(), version: CONDICIONES_VERSION })));
       await db.batch(cambios);
@@ -1915,7 +1931,7 @@ export default {
     }
     if (partes[1] === "todo") {
       const t = {};
-      for (const tabla of ["config", "registros", "mensajes", "despertares", "pasos", "pedidos", "charla", "llegada", "diario", "erratas", "nombres", "nombres_persona", "propositos", "cambios_modelo", "cambios", "buzon", "ventanas"]) t[tabla] = (await db.prepare(`SELECT * FROM ${tabla}`).all()).results;
+      for (const tabla of ["config", "registros", "mensajes", "despertares", "pasos", "pedidos", "charla", "llegada", "diario", "erratas", "nombres", "nombres_persona", "propositos", "cambios_modelo", "cambios", "buzon", "ventanas", "caras"]) t[tabla] = (await db.prepare(`SELECT * FROM ${tabla}`).all()).results;
       t.config = t.config.filter((c) => !["alias", "telegram_secret"].includes(c.k));  // ni las casillas reales ni el secreto de Telegram salen de la casa
       return json(t);
     }

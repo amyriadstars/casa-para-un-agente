@@ -110,7 +110,7 @@ if (cmd === "llaves") {
   const cerrada = t?.config.some(c => c.k === "estado_casa" && c.v === "cerrada");
   const esperado = actualizacion && iniciado && !cerrada ? "prendido" : "apagado";
   chequeo(reloj === esperado, `reloj esperado: ${esperado} (dice: ${reloj})`);
-  if (actualizacion) chequeo(["diario","nombres","propositos","llegada","cambios"].every(k => Array.isArray(t?.[k])), "esquema actualizado");
+  if (actualizacion) chequeo(["diario","nombres","propositos","llegada","cambios","caras"].every(k => Array.isArray(t?.[k])), "esquema actualizado");
   const r4 = await fetch(base + "/admin/openrouter", { headers: { authorization: "Bearer " + llave } }).then((x) => x.json()).catch(() => ({}));
   chequeo(!!r4.ok, r4.ok ? `la llave de OpenRouter anda${r4.etiqueta && !/^sk-/.test(r4.etiqueta) ? ` ("${r4.etiqueta}")` : ""}, límite: ${r4.limite == null ? "SIN LÍMITE (que la persona le ponga uno)" : r4.limite + " dólares"}` : `la llave de OpenRouter: ${r4.error || "no se pudo mirar"}`);
   console.log(bien ? "\nTodo bien." : "\nAlgo salió mal. Pará y anotalo en NOTAS-DE-INSTALACION.md.");
