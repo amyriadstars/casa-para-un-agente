@@ -88,3 +88,65 @@ a { color:var(--acento); }
   .casa nav button { flex:1 1 42%; font-size:14px; }
   .casa .caja { padding:14px; }
 }
+
+/* La luz de la casa: tres luces en vez de un menú de colores. Sin data-luz (la llegada, las condiciones) es la mañana. */
+:root { --blanco:#fffefb; --burbuja-el:#e9efe6; --burbuja-vos:#f4e6d2; --sobre:#fff; --cielo:linear-gradient(180deg,#e9f0ee 0,#f6f2ea 230px); --sombra:0 1px 2px rgba(60,50,35,.05),0 8px 24px rgba(60,50,35,.06); --titulo:Georgia,"Iowan Old Style",serif; }
+:root[data-luz=tarde] { --fondo:#f7e9dc; --papel:#fff8f0; --tinta:#3b2620; --suave:#85614f; --linea:#ecd3bf; --acento:#a8502f; --aviso:#9a5a12; --peligro:#97332f; --blanco:#fffcf8; --burbuja-el:#fbe6d4; --burbuja-vos:#f3d3c4; --cielo:linear-gradient(180deg,#f3b98f 0,#f7d8bd 110px,#f7e9dc 260px); }
+:root[data-luz=noche] { color-scheme:dark; --fondo:#151a26; --papel:#1e2534; --tinta:#e9e4d8; --suave:#a3a9b8; --linea:#323b4f; --acento:#e9b661; --aviso:#efb56b; --peligro:#d9776a; --blanco:#252d3e; --burbuja-el:#2a3447; --burbuja-vos:#43391f; --sobre:#1b1a17; --cielo:linear-gradient(180deg,#0e1220 0,#151a26 260px); --sombra:0 8px 28px rgba(0,0,0,.28); }
+
+body { background:var(--cielo) no-repeat var(--fondo); min-height:100vh; font-size:16px; transition:background-color .4s; }
+header, nav, main { max-width:820px; }
+.casa header { position:relative; display:grid; grid-template-columns:auto 1fr auto; column-gap:16px; align-items:center; padding-top:34px; }
+.casa header h1 { font:600 30px/1.1 var(--titulo); letter-spacing:-.01em; }
+.casa header p { margin-top:5px; font-size:14px; }
+.casa header #ventanaEstado { color:var(--tinta); font:italic 16px/1.4 var(--titulo); overflow-wrap:anywhere; }
+.ventana .vidrio { fill:var(--linea); transition:fill .6s; }
+.casa[data-despierto=si] .ventana .vidrio { fill:#f2c14e; }
+.ventana .marco { fill:var(--papel); stroke:var(--tinta); stroke-width:2; }
+.ventana .cruz { stroke:var(--tinta); stroke-width:2; fill:none; }
+.ventana .alfeizar { stroke-width:4; }
+.luces { display:flex; gap:2px; border:1px solid var(--linea); border-radius:99px; padding:3px; background:var(--papel); }
+.luces button { border:0; background:none; color:var(--suave); width:36px; height:36px; border-radius:99px; cursor:pointer; display:grid; place-items:center; }
+.luces button[aria-pressed=true] { background:var(--acento); color:var(--sobre); }
+.luces svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+
+body > nav { box-shadow:none; gap:22px; padding-top:22px; }
+nav button { border:0; border-bottom:2px solid transparent; border-radius:0; padding:8px 0; font-size:15px; }
+nav button.activo { background:none; border-bottom-color:var(--acento); }
+.caja { border-radius:16px; padding:22px 24px; box-shadow:var(--sombra); border-color:color-mix(in srgb,var(--linea) 60%,transparent); }
+.caja h2 { font:600 20px/1.25 var(--titulo); }
+.casa #charla h2 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+input[type=text], input[type=number], select, textarea { background:var(--blanco); border-radius:10px; padding:10px 12px; }
+:is(button,input,select,textarea,summary,a):focus-visible { outline:2px solid var(--acento); outline-offset:2px; }
+.boton { border-radius:99px; padding:9px 20px; color:var(--sobre); }
+.boton.sec { color:var(--acento); border-color:var(--linea); background:transparent; }
+.boton.peligro { color:#fff; }
+.chat { gap:14px; max-height:min(56vh,560px); }
+.msg { border-radius:18px; padding:12px 16px; line-height:1.55; }
+.msg.ag { background:var(--burbuja-el); border-bottom-left-radius:5px; }
+.msg.hu { background:var(--burbuja-vos); border-bottom-right-radius:5px; }
+.casa summary { padding:2px 0; }
+.casa #nota, .casa #escribe details p { font:16px/1.65 var(--titulo); }
+.casa #avisoTurno, .casa #aviso:not(:empty) { border-radius:10px; }
+@media (max-width:540px) {
+  .casa header { grid-template-columns:auto 1fr; padding-top:18px; }
+  .luces { grid-column:1 / -1; justify-self:start; margin-top:12px; }
+  .casa nav { gap:16px; } .casa nav button { flex:0 1 auto; }
+}
+@media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
+
+/* Lo que pone en la ventana, y el buzón */
+.casa:not([data-despierto=si]) .ventana .vidrio { fill:color-mix(in srgb,var(--linea) 70%,var(--suave)); }
+.ventana { width:76px; height:78px; overflow:visible; }
+.ventana text { font-size:21px; }
+.carta { display:grid; gap:10px; margin-top:18px; border-top:1px solid var(--linea); padding-top:18px; }
+.carta .botones { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+.casa .carta .boton { margin:0; }
+.carta .cuando { color:var(--suave); font-size:14px; margin:0; }
+.sobre { border:1px dashed var(--suave); border-radius:12px; padding:12px 16px; margin-top:14px; color:var(--suave); font-size:14px; }
+.sobre b { color:var(--tinta); font-weight:600; }
+.casa .sobre p { margin:4px 0; color:var(--tinta); white-space:pre-wrap; }
+.enlace { border:0; background:none; padding:4px 0; color:var(--acento); font:inherit; font-size:14px; text-decoration:underline; cursor:pointer; }
+.quien { font-size:12px; color:var(--suave); }
+.casa .carta label { margin:0; }
+.fijo, .dato, .texto-agente { background:var(--blanco); }

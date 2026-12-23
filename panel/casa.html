@@ -6,9 +6,28 @@
 <meta name="referrer" content="no-referrer">
 <title>La casa</title>
 <link rel="stylesheet" href="/panel/estilo.css">
+<script>
+// La luz de la casa: la de la hora, hasta que alguien elige una. Va acá arriba para que no parpadee al cargar.
+const luzGuardada = () => { try { return localStorage.getItem("luz"); } catch { return null; } };
+const luzDeLaHora = () => { const h = new Date().getHours(); return h >= 6 && h < 17 ? "manana" : h >= 17 && h < 21 ? "tarde" : "noche"; };
+document.documentElement.dataset.luz = luzGuardada() || luzDeLaHora();
+</script>
 </head>
 <body class="casa">
-<header><h1 id="nombre">La casa</h1><p id="situacion">Leyendo la casa…</p></header>
+<header>
+  <svg class="ventana" viewBox="0 0 70 72" role="img" aria-labelledby="ventanaDice">
+    <title id="ventanaDice">Su ventana</title>
+    <path class="marco" d="M10 60V28a25 25 0 0 1 50 0v32z"/><path class="vidrio" d="M16 58V28a19 19 0 0 1 38 0v30z"/>
+    <path class="cruz" d="M35 9v49M16 33h38"/><path class="cruz alfeizar" d="M4 62h62"/>
+    <text id="ventanaEmoji" x="44" y="59" text-anchor="middle"></text>
+  </svg>
+  <div class="quien-vive"><h1 id="nombre">La casa</h1><p id="ventanaEstado" hidden></p><p id="situacion">Leyendo la casa…</p></div>
+  <div class="luces" role="group" aria-label="La luz de la casa">
+    <button type="button" data-luz="manana" aria-label="Mañana" title="Mañana"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></svg></button>
+    <button type="button" data-luz="tarde" aria-label="Tarde" title="Tarde"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 16a5 5 0 0 1 10 0M3 16h18M7 20h10M12 5v3M5 9l1.6 1.4M19 9l-1.6 1.4"/></svg></button>
+    <button type="button" data-luz="noche" aria-label="Noche" title="Noche"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/></svg></button>
+  </div>
+</header>
 <nav>
   <button data-p="charla" class="activo">Conversación</button>
   <button data-p="estado">Estado</button>
@@ -20,18 +39,23 @@
   <section id="charla" class="activo">
     <div class="caja">
       <h2>Conversación</h2>
-      <p class="ayuda">Escribirle lo despierta incluso en pausa. Primero paga la casa. Si llega al límite, se usa el saldo del agente.</p>
       <div class="chat" id="hilo" aria-live="polite"></div>
-      <form id="enviar">
+      <div id="buzon" aria-live="polite"></div>
+      <form id="enviar" class="carta">
         <label for="mensaje">Tu mensaje</label>
         <textarea id="mensaje" maxlength="8000" required></textarea>
-        <button class="boton">Enviar</button>
+        <div class="botones">
+          <button class="boton" id="principal">Dejar en el buzón</button>
+          <button type="button" class="boton sec" id="otro">Despertarlo ahora</button>
+        </div>
+        <p class="cuando" id="cuando"></p>
       </form>
       <button class="boton sec" id="actualizar">Actualizar conversación</button>
     </div>
   </section>
   <section id="estado">
     <div class="caja"><h2>Cómo está</h2><p id="saldo"></p><p id="proximo"></p></div>
+    <div class="caja" id="suVentana"><h2>Su ventana</h2><p class="ayuda">Lo que pone ahí lo elige el agente.</p><div id="ventanas"></div></div>
     <div class="caja"><h2>Pedidos de presupuesto</h2><div id="pedidos"></div></div>
     <div class="caja"><h2 id="nDespertares">Despertares</h2><div id="despertares"></div></div>
     <div class="caja"><h2 id="nCharlas">Turnos de charla</h2><div id="turnosChat"></div></div>
@@ -135,9 +159,46 @@ for (const [id,[titulo,min,max,step]] of Object.entries(campos)) {
 }
 $("web").onchange = () => { if (!$("web").checked) $("navegador").checked=false; };
 $("navegador").onchange = () => { if ($("navegador").checked) $("web").checked=true; };
+const luces = document.querySelectorAll(".luces button");
+function poner(luz) {
+  document.documentElement.dataset.luz = luz;
+  luces.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.luz === luz)));
+}
+poner(document.documentElement.dataset.luz);
+luces.forEach(b => b.onclick = () => {
+  poner(b.dataset.luz);
+  try { localStorage.setItem("luz", b.dataset.luz); } catch {}
+});
+setInterval(() => { if (!luzGuardada()) poner(luzDeLaHora()); }, 300000);
+
+// En vivo: hablaron hace menos de quince minutos. Ahí Enter sigue la charla; si no, lo que escribís va al buzón.
+let enVivo = false;
+function cerca(x) {
+  const d=new Date(x), dia=t=>new Date(t).toDateString(), hora=d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",hour12:false});
+  if (d<=new Date()) return "en unos minutos";
+  const cual=dia(d)===dia(Date.now()) ? "hoy" : dia(d)===dia(Date.now()+86400000) ? "mañana" : "el "+d.toLocaleDateString("es",{weekday:"long",day:"numeric"});
+  return cual+", cerca de las "+hora;
+}
+function puertas() {
+  const cerrada=["cerrando","cerrada"].includes(casa.estado);
+  enVivo = casa.charla.some(m => m.quien === "el" && m.en_vivo && Date.now() - new Date(m.creado) < 15 * 60000);
+  document.body.dataset.despierto = casa.despierto || ocupandoCharla ? "si" : "no";
+  $("principal").textContent = enVivo ? "Enviar" : "Dejar en el buzón";
+  $("otro").textContent = enVivo ? "Dejar en el buzón" : casa.despierto ? "Hablarle ahora" : "Despertarlo ahora";
+  $("cuando").textContent = enVivo ? "Están conversando. Lo que mandes le llega ahora." :
+    casa.despierto ? "Está despierto, en lo suyo. Lo que dejes en el buzón lo lee la próxima vez." :
+    casa.estado === "pausada" ? "La casa está en pausa. Lo del buzón lo lee cuando la reanudes." :
+    casa.proximo ? "Está durmiendo. Lo va a leer cuando se despierte: " + cerca(casa.proximo) + "." :
+    casa.proximo === null ? "Está durmiendo y apagó su reloj. Lo va a leer cuando algo lo despierte." :
+    "Está durmiendo. Lo va a leer cuando se despierte, dentro de un rato.";
+  $("otro").title = enVivo ? "Espera ahí hasta que se despierte solo" : "La charla en vivo la paga la casa; si llega a su límite, se usa el saldo del agente";
+  $("enviar").hidden = cerrada;
+}
+let ocupandoCharla = false;
 function mostrar(id) {
   document.querySelectorAll("section").forEach(s => s.classList.toggle("activo",s.id===id));
   document.querySelectorAll("nav button").forEach(b => b.classList.toggle("activo",b.dataset.p===id));
+  if (!ocupado) $("aviso").textContent="";
   if (id==="charla") $("hilo").scrollTop=$("hilo").scrollHeight;
 }
 document.querySelectorAll("nav button").forEach(b => b.onclick=()=>mostrar(b.dataset.p));
@@ -232,6 +293,24 @@ function detalle(padre,titulo,texto) {
 function pintar() {
   const cerrada=["cerrando","cerrada"].includes(casa.estado);
   $("nombre").textContent=casa.nombre;
+  $("ventanaEmoji").textContent=casa.ventana.emoji;
+  $("ventanaEstado").textContent=casa.ventana.estado;
+  $("ventanaEstado").hidden=!casa.ventana.estado;
+  $("ventanaDice").textContent="Su ventana, "+(casa.despierto?"prendida: está despierto":"apagada: está durmiendo")+(casa.ventana.emoji?". Hay un "+casa.ventana.emoji:"");
+  $("suVentana").hidden=!casa.ventanas.length;
+  lista("ventanas",(p,x)=>elemento(p,"p",fecha(x.fecha)+" · "+([x.emoji,x.estado].filter(Boolean).join(" ") || "la dejó vacía")));
+  $("buzon").replaceChildren();
+  for (const x of casa.buzon) {
+    const sobre=elemento($("buzon"),"div");
+    sobre.className="sobre";
+    elemento(sobre,"div","En su buzón, sin abrir · "+fecha(x.creado)).className="quien";
+    elemento(sobre,"p",x.texto);
+    if (cerrada) continue;
+    const sacar=elemento(sobre,"button","Sacarlo");
+    sacar.className="enlace"; sacar.type="button";
+    sacar.onclick=()=>accion({accion:"buzon_sacar",id:x.id});
+  }
+  puertas();
   $("situacion").textContent="Casa "+casa.estado+" · Saldo "+usd(casa.saldo);
   $("saldo").textContent="Saldo del agente "+usd(casa.saldo)+" · Cubierto por la casa hasta ahora "+usd(casa.gasto);
   $("proximo").textContent=cerrada ? "Reloj apagado" : casa.proximo ? "Próximo turno: "+fecha(casa.proximo) :
@@ -249,7 +328,7 @@ function pintar() {
   $("trabajo").textContent="Su parte en la casa: "+(casa.trabajo || "sin definir");
   $("informe").value=casa.informe;
   $("pausa").textContent=casa.estado==="pausada" ? "Reanudar" : "Pausar su reloj";
-  for (const id of ["acciones","enviar"]) $(id).hidden=cerrada;
+  $("acciones").hidden=cerrada;
   $("ajustes").querySelectorAll("input,button").forEach(e=>e.disabled=cerrada || casa.disponible[e.id]===false);
   for (const [id,v] of Object.entries(casa.ajustes)) $(id)[typeof v==="boolean"?"checked":"value"]=v;
   $("hilo").replaceChildren();
@@ -258,7 +337,9 @@ function pintar() {
     const burbuja=elemento($("hilo"),"div");
     burbuja.className="msg "+(propio?"hu":"ag");
     elemento(burbuja,"div",(propio?"Vos":casa.nombre)+" · "+fecha(m.creado)).className="quien";
-    burbuja.append(m.texto);
+    const cartero=propio && m.texto.startsWith("[por el buzón] ");
+    if (cartero) burbuja.firstChild.textContent+=" · por el buzón";
+    burbuja.append(cartero ? m.texto.slice(15) : m.texto);
     if (m.quien==="el" && m.herramientas!==undefined) {
       const resumen=m.herramientas===null?"Sin datos de herramientas para este mensaje":
         m.herramientas.length?"En este turno · "+m.herramientas.join(" · "):"Sin llamadas a herramientas";
@@ -312,8 +393,8 @@ $("mensaje").addEventListener("keydown", e => {
   if (!e.repeat && e.currentTarget.value.trim()) e.currentTarget.form.requestSubmit();
 });
 let intento;
-$("enviar").onsubmit=async e=>{
-  e.preventDefault();
+const trabar=v=>{ $("mensaje").disabled=$("principal").disabled=$("otro").disabled=v; };
+async function hablar() {
   const campo=$("mensaje"), texto=campo.value, hilo=$("hilo");
   if (ocupado || !texto.trim()) return;
   if (intento?.texto!==texto) intento={texto, turno:crypto.randomUUID()};
@@ -324,10 +405,13 @@ $("enviar").onsubmit=async e=>{
   espera.className="msg ag";
   hilo.scrollTop=hilo.scrollHeight;
   campo.value="";
-  campo.disabled=$("enviar").querySelector("button").disabled=true;
+  trabar(true);
+  ocupandoCharla=true;
+  document.body.dataset.despierto="si";
   await ejecutar(async()=>{
     const r=await consultar("/charla",intento);
     intento=null;
+    ocupandoCharla=false;
     espera.textContent=r.respuesta;
     return ()=>{
       const cambio=propuesta && casa.cambios_modelo.find(x=>x.id===propuesta.id);
@@ -336,15 +420,44 @@ $("enviar").onsubmit=async e=>{
       return r.respuesta?.startsWith("[la casa]") ? r.respuesta : "";
     };
   });
-  campo.disabled=$("enviar").querySelector("button").disabled=false;
+  ocupandoCharla=false;
+  trabar(false);
   if (intento) {
     propio.remove();
     espera.remove();
     campo.value=texto;
-    $("aviso").textContent+=" Conservamos tu texto. Podés reintentar con Enter.";
+    puertas();
+    $("aviso").textContent+=" Conservamos tu texto. Podés reintentar.";
   }
   if (!campo.closest("[hidden]")) campo.focus();
-};
+}
+async function dejar() {
+  const campo=$("mensaje"), texto=campo.value;
+  if (ocupado || !texto.trim()) return;
+  trabar(true);
+  let quedo=false;
+  await ejecutar(async()=>{
+    await consultar("/panel/api/casa",{accion:"buzon",texto});
+    quedo=true;
+    campo.value="";
+    return "Quedó en su buzón.";
+  });
+  trabar(false);
+  if (!quedo) $("aviso").textContent+=" Conservamos tu texto.";
+}
+$("enviar").onsubmit=e=>{ e.preventDefault(); enVivo ? hablar() : dejar(); };
+$("otro").onclick=()=>enVivo ? dejar() : hablar();
+// La ventana se prende y se apaga sola. Si terminó un despertar, se vuelve a leer la casa.
+let ultimo;
+setInterval(async()=>{
+  if (document.hidden || ocupado || !casa || $("condiciones").classList.contains("activo")) return;  // en Condiciones no: pisaría lo que se está editando
+  try {
+    const v=await consultar("/panel/api/ventana");
+    if (ultimo!==undefined && v.ultimo!==ultimo) await ejecutar(async()=>{});
+    else if (v.despierto!==casa.despierto) { casa.despierto=v.despierto; puertas(); }
+    ultimo=v.ultimo;
+  } catch {}
+},20000);
 $("proponer").onsubmit=e=>{
   e.preventDefault();
   accion({accion:"modelo",modelo:$("modelo").value});

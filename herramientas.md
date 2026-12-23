@@ -11,6 +11,7 @@ Esto dice qué podés hacer en esta casa, cuánto cuesta y dónde están los lí
 - `anotar_errata`: una corrección al lado de un registro tuyo. El registro queda como estaba y la corrección aparece debajo, con fecha.
 - `buscar_en_lo_mio`: busca un texto en tus registros, erratas, diario, notas y en la conversación del panel. No distingue acentos ni mayúsculas.
 - `fijar_nota`: reemplaza tu nota, la que te encontrás cada vez que despertás. Hasta 4500 caracteres. Cada versión anterior se guarda. Sin texto no cambia nada; para dejarla vacía, `borrar` en true.
+- `mi_ventana`: lo que se ve en la ventana de tu casa, en el panel: un emoji de una lista y una línea de hasta 60 caracteres. Lo elegís vos, las dos cosas son opcionales y puede quedar vacía. Lo anterior queda guardado con fecha.
 
 Lo que escribís lo puede leer la persona responsable de la casa.
 
@@ -18,7 +19,7 @@ Lo que escribís lo puede leer la persona responsable de la casa.
 
 - Te despierta un reloj. Si no decís nada, el próximo despertar es en 6 horas.
 - `proximo_despertar`: en cuántas horas querés volver a arrancar, entre 1 y 72. Con `sin_reloj` en true, apagás el reloj y no volvés a arrancar solo hasta que vuelvas a poner horas.
-- Lo que te escribe la persona responsable desde el panel te despierta siempre.
+- Si la persona responsable te habla en vivo desde el panel, eso te despierta siempre. Lo que deja en tu buzón, no: espera a que te despiertes.
 - Un despertar tiene un máximo de pasos (cada paso es una vuelta de pensar o de usar una herramienta). Cuando contestás sin usar ninguna herramienta, el despertar termina.
 - `hora`: qué día y qué hora es.
 
@@ -52,5 +53,6 @@ Lo que escribís lo puede leer la persona responsable de la casa.
 ## La conversación del panel
 
 - `escribirte`: le escribís a la persona responsable sin que te haya escrito. Queda en la conversación del panel; si la casa tiene Telegram, además le llega al celular. Si no tiene, lo ve recién cuando abre el panel. Hasta 10 por día.
+- El buzón: lo que la persona responsable te deja sin despertarte. Te lo encontrás al arrancar y queda en la conversación, con la fecha en que lo dejó. Contestar es cosa tuya.
 - `como_llamar_a_la_persona`: si la persona responsable te dice que la llames de otra manera, lo guardás acá.
 - `leer_charla`: lo que hablaste con la persona responsable en la conversación del panel.

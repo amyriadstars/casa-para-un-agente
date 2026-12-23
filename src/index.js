@@ -211,7 +211,11 @@ function manualHerramientas(idioma) {
   return Object.values(escritura).reduce((texto, {es, en}) => texto.replace(es, en), HERRAMIENTAS);
 }
 
+// Emojis de 2018 o antes: los más nuevos salen como un cuadradito en computadoras que no se actualizan.
+const EN_LA_VENTANA = ["🌵","🌱","🌻","🍄","🌾","🐌","🐈","🐦","🐝","🐙","☕","🍞","🍊","🥐","📮","📚","✉️","🔑","🕯️","🔭","🧭","⚓","🎈","🎸","🎲","🧶","🧦","🌙","⭐","☁️","🌧️","🔥","⛄","🌊","🐚","🏮"];
+
 const HERR = [
+  fn("mi_ventana", "Lo que se ve en la ventana de tu casa cuando la persona responsable abre el panel: un emoji de la lista y una línea de hasta 60 caracteres. Lo elegís vos y las dos cosas son opcionales. Sin nada, te dice cómo está. Un texto vacío saca esa parte.", { emoji: { type: "string", enum: ["", ...EN_LA_VENTANA] }, estado: { type: "string" } }),
   fn("leer_diario", "Sin id, lista tus últimas entradas. Con id, lee una completa.", {id:{type:"integer"}}),
   fn("escribir_diario", escritura.escribir_diario.es, {texto:{type:"string"}}, ["texto"]),
   fn("cambiar_nombre", "Elegí otro nombre. El anterior queda con fecha.", {nombre:{type:"string"}}, ["nombre"]),
@@ -422,6 +426,20 @@ async function usar(env, db, despertar, nombre, a) {
         guardar(db, "inicio", JSON.stringify(inicio))
       ]);
       return `Guardado: la persona responsable quiere que la llames ${nuevo}.`;
+    }
+    case "mi_ventana": {
+      const antes = await ventana(db);
+      const como = (v) => v.emoji || v.estado ? `En tu ventana se ve: ${[v.emoji, v.estado].filter(Boolean).join(" ")}` : "Tu ventana está vacía.";
+      if (a.emoji === undefined && a.estado === undefined) return `${como(antes)}\nPodés poner: ${EN_LA_VENTANA.join(" ")}`;
+      const sin = (t) => t.replace(/\ufe0f/g, "");
+      const pedido = a.emoji === undefined ? antes.emoji : String(a.emoji || "").trim();
+      const emoji = pedido ? EN_LA_VENTANA.find((e) => sin(e) === sin(pedido)) : "";
+      if (emoji === undefined) return `Ese no está en la lista, porque no se ve en todas las computadoras. Podés poner: ${EN_LA_VENTANA.join(" ")}`;
+      const estado = a.estado === undefined ? antes.estado : String(a.estado || "").trim();
+      if ([...estado].length > 60 || /[\u0000-\u001f\u007f\u2028\u2029]/u.test(estado)) return `La línea va en un solo renglón, hasta 60 caracteres (mandaste ${[...estado].length}). Tu ventana quedó como estaba.`;
+      if (emoji === antes.emoji && estado === antes.estado) return `Ya estaba así. ${como(antes)}`;
+      await db.prepare("INSERT INTO ventanas(fecha,emoji,estado) VALUES (?,?,?)").bind(ahora(), emoji, estado).run();
+      return `Listo. ${como({ emoji, estado })}`;
     }
     case "escribir_registro": {
       if (!a.titulo || !a.texto) return "Falta título o texto.";
@@ -665,6 +683,21 @@ function modeloPendiente(db) {
   return db.prepare("SELECT * FROM cambios_modelo WHERE estado='pendiente'").first();
 }
 
+async function ventana(db) {
+  return (await db.prepare("SELECT emoji,estado,fecha FROM ventanas ORDER BY id DESC LIMIT 1").first()) || { emoji: "", estado: "", fecha: null };
+}
+
+// El buzón. Lo que está cerrado se le muestra entero al arrancar, y recién ahí pasa a la conversación, con la
+// fecha en que se dejó. Si el turno falla sin haber pensado, sigue cerrado para la próxima.
+const sinAbrir = async (db) => (await db.prepare("SELECT id,creado,texto FROM buzon WHERE abierto IS NULL ORDER BY id").all()).results;
+const delBuzon = (x) => `[por el buzón] ${x.texto}`;
+function abrirBuzon(db, cartas) {
+  return cartas.flatMap((x) => [
+    db.prepare("INSERT INTO charla (creado, quien, texto) VALUES (?,?,?)").bind(x.creado, "responsable", delBuzon(x)),
+    db.prepare("UPDATE buzon SET abierto = ? WHERE id = ?").bind(ahora(), x.id)
+  ]);
+}
+
 async function novedadesPara(db, turno) {
   const noticias = await conf(db, "novedades") || "";
   const pendiente = await modeloPendiente(db);
@@ -726,6 +759,7 @@ async function despertar(env, motivo) {
   }
   const { noticias, texto: novedades } = await novedadesPara(db, motivo !== "cierre");
 
+  const cartas = await sinAbrir(db);
   const nota = await conf(db, "nota_fija"), notaFecha = await conf(db, "nota_fija_fecha");
   const ultimos = (await db.prepare("SELECT id, creado, titulo FROM registros ORDER BY id DESC LIMIT 8").all()).results;
   const reloj =
@@ -736,6 +770,7 @@ async function despertar(env, motivo) {
     (sinReloj ? `Tu reloj está apagado: no te despertás solo.${motivo === "mensaje" ? " Esta vez te despertó un mensaje." : ""}\n` : "") +
     (novedades ? `Novedades de la casa desde la última vez: ${novedades}\n` : "") +
     (hiloTelegram ? `\nLa charla por Telegram con la persona responsable, últimas 48 horas, de lo más viejo a lo más nuevo (lo último que escribió es lo que te despertó):\n${hiloTelegram}\n\n` : "") +
+    (cartas.length ? `\nEn tu buzón, de la persona responsable. Lo dejó sin despertarte; si querés contestar, está escribirte, y si no, no hace falta:\n${cartas.map((x) => `[${local(x.creado)}] ${x.texto}`).join("\n\n")}\n\n` : "") +
     (nota ? `\nTu nota fija (la escribiste vos el ${local(notaFecha)}):\n${nota}\n\n` : "\nTodavía no tenés nota fija (fijar_nota).\n") +
     (ultimos.length ? `Tus últimos registros:\n${ultimos.map((x) => `#${x.id} · ${local(x.creado)} · ${x.titulo}`).join("\n")}\n\n` : "") +
     `Mensajes nuevos: ${nuevos}. Registros: ${regs}.\n` +
@@ -745,9 +780,15 @@ async function despertar(env, motivo) {
   const mensajes = [{ role: "system", content: await sistema(db) }, { role: "user", content: reloj }];
   const pagaLectura = motivo === "mensaje" && (await conf(db, "despierta_familia")) === "1";
   if (motivo === "mensaje") await ponerConf(db, "despierta_familia", "0");
+  // Antes de pensar: lo que conteste con escribirte tiene que quedar abajo de lo que le dejaron.
+  if (cartas.length) await db.batch(abrirBuzon(db, cartas));
   const { pasos, costo, final } = await pensar(env, db, id, mensajes, { motivo, pagaCasa: cierreCasa, maxPasos: await numConf(db, "pasos_max", PASOS_MAX, 5, 60), pagaLectura });
   await db.prepare("UPDATE despertares SET fin = ?, pasos = ?, costo = ?, final = ? WHERE id = ?").bind(ahora(), pasos, costo, final.slice(0, 20000), id).run();
   if (pasos) await recibidas(db, noticias);
+  else if (cartas.length) await db.batch([
+    db.prepare(`UPDATE buzon SET abierto = NULL WHERE id IN (${cartas.map(() => "?").join(",")})`).bind(...cartas.map((x) => x.id)),
+    ...cartas.map((x) => db.prepare("DELETE FROM charla WHERE quien = 'responsable' AND creado = ? AND texto = ?").bind(x.creado, delBuzon(x)))
+  ]);
   return { id, pasos, costo, final };
 }
 
@@ -901,6 +942,8 @@ async function charlar(env, texto, imagen, turno) {
   const id = d.meta.last_row_id;
   const { noticias, texto: novedades } = await novedadesPara(db, true);
   const hist = (await db.prepare("SELECT * FROM (SELECT * FROM charla ORDER BY id DESC LIMIT 39) ORDER BY id").all()).results;
+  const cartas = await sinAbrir(db);  // si le habla en vivo, primero va lo que ya le había dejado
+  for (const x of cartas) hist.push({ creado: x.creado, quien: "responsable", texto: delBuzon(x) });
   hist.push({ creado, quien: "responsable", texto });
   const nota = await conf(db, "nota_fija");
   const mensajes = [{
@@ -916,7 +959,7 @@ async function charlar(env, texto, imagen, turno) {
   if (pasos) await recibidas(db, noticias);
   const respuesta = sinHora(final || "") || "(no contestó)";
   if (!falloModelo) {
-    await db.batch([db.prepare(vinculos), entrada, db.prepare("INSERT INTO charla (creado, quien, texto) VALUES (?,?,?)").bind(ahora(), "el", respuesta), vincular(db, id), marca]);
+    await db.batch([db.prepare(vinculos), ...abrirBuzon(db, cartas), entrada, db.prepare("INSERT INTO charla (creado, quien, texto) VALUES (?,?,?)").bind(ahora(), "el", respuesta), vincular(db, id), marca]);
   }
   await db.prepare("UPDATE despertares SET fin = ?, pasos = ?, costo = ?, final = ? WHERE id = ?").bind(ahora(), pasos, costo, respuesta.slice(0, 20000), id).run();
   return falloModelo ? null : respuesta;
@@ -1306,6 +1349,7 @@ function etiquetaPaso({herramienta, salida}) {
   }
   if (herramienta === "como_llamar_a_la_persona")
     return salida?.startsWith("Guardado:") ? "Cambió cómo te llama" : "No cambió cómo te llama";
+  if (herramienta === "mi_ventana") return salida?.startsWith("Listo.") ? "Cambió su ventana" : "Miró su ventana";
   if (herramienta === "decidir_modelo") return salida?.startsWith("Cambio de modelo aceptado:") ? "Aceptó el cambio de modelo" :
     salida?.startsWith("Cambio de modelo rechazado:") ? "Rechazó el cambio de modelo" : "No cambió el modelo";
   if (salida === "Herramienta desactivada.") return herramienta + " (desactivada)";
@@ -1323,11 +1367,29 @@ async function charlaPanel(db, leer) {
       porTurno.get(p.despertar).push(etiquetaPaso(p));
     }
   }
-  const hilo = await leer(existe ? `SELECT c.*,r.despertar FROM charla c
-    LEFT JOIN respuestas_panel r ON r.mensaje=c.id ORDER BY c.id` : "SELECT * FROM charla ORDER BY id");
+  const hilo = await leer(existe ? `SELECT c.*,r.despertar,d.motivo='charla' AS en_vivo FROM charla c
+    LEFT JOIN respuestas_panel r ON r.mensaje=c.id LEFT JOIN despertares d ON d.id=r.despertar ORDER BY c.id` : "SELECT * FROM charla ORDER BY id");
   return hilo.map(m => m.quien !== "el" ? m : {
     ...m, texto: sinHora(m.texto), herramientas: m.despertar ? porTurno.get(m.despertar) || [] : null
   });
+}
+
+// Está despierto mientras hay un turno sin terminar. El tope de tiempo es por si uno se cortó en el medio.
+async function despierto(db) {
+  return !!(await db.prepare("SELECT 1 FROM despertares WHERE fin IS NULL AND inicio > ? LIMIT 1").bind(new Date(Date.now() - 8 * 60000).toISOString()).first());
+}
+const SIN_ABRIR_MAX = 20;
+// No pasa por exclusivo: dejar algo tiene que poder hacerse mientras el agente está pensando.
+async function accionBuzon(db, b) {
+  if (["cerrada","cerrando"].includes(await conf(db,"estado_casa"))) return json({ error: "Casa cerrada o en cierre." },409);
+  if (b.accion === "buzon_sacar") {
+    const r = await db.prepare("DELETE FROM buzon WHERE id = ? AND abierto IS NULL").bind(Number(b.id) || 0).run();
+    return r.meta.changes ? json({ ok: true }) : json({ error: "Eso ya lo abrió: quedó en la conversación." },409);
+  }
+  const texto = String(b.texto || "").trim();
+  if (!texto || texto.length > 8000) return json({ error: "Escribí algo, hasta 8000 caracteres." },400);
+  const r = await db.prepare("INSERT INTO buzon (creado,texto) SELECT ?,? WHERE (SELECT COUNT(*) FROM buzon WHERE abierto IS NULL) < ?").bind(ahora(), texto, SIN_ABRIR_MAX).run();
+  return r.meta.changes ? json({ ok: true }) : json({ error: `El buzón está lleno: hay ${SIN_ABRIR_MAX} cosas sin abrir.` },409);
 }
 
 async function datosCasa(env) {
@@ -1350,6 +1412,10 @@ async function datosCasa(env) {
     proximo: c.sin_reloj === "1" ? null : c.proximo, saldo: Number(c.saldo), nota: c.nota_fija, fechaNota: c.nota_fija_fecha || null,
     gasto: Number(c.gasto_casa), disponible: { navegador: !!env.BROWSER, mirar_imagenes: !!env.AI },
     charla: await charlaPanel(db, leer),
+    buzon: await sinAbrir(db),
+    ventana: await ventana(db),
+    ventanas: await leer("SELECT * FROM ventanas ORDER BY id DESC"),
+    despierto: await despierto(db),
     notas: await leer("SELECT * FROM notas_viejas ORDER BY id DESC"),
     registros: await leer("SELECT * FROM registros ORDER BY id DESC"),
     erratas: await leer("SELECT * FROM erratas ORDER BY id"),
@@ -1463,6 +1529,8 @@ function pasoLocal(tools, paso, motivo, pendiente, aceptar) {
   const acciones = motivo === "charla" ? [] : [
     ["escribir_diario",{texto:"Entrada de prueba"}],
     ["cambiar_nombre",{nombre:"Ensayo"}],
+    ["mi_ventana",{emoji:"🌵",estado:"probando la ventana"}],
+    ["escribirte",{texto:"Contesto lo del buzón."}],
     ["proponer_proposito",{texto:"Explorar la casa de prueba"}],
     ["escribir_registro",{titulo:"Prueba",texto:"Registro local"}]
   ];
@@ -1492,8 +1560,11 @@ async function panel(req, env, url, partes) {
     if (req.method === "GET") return json(await datosCasa(env));
     if (req.method !== "POST") return json({error:"Método inválido."},405);
     const datos = await req.json().catch(() => null);
+    if (["buzon","buzon_sacar"].includes(datos?.accion)) return accionBuzon(db, datos);
     return exclusivo(db, () => accionCasa(env,datos));
   }
+  // Livianito, para que la ventana se prenda y se apague sin volver a traer la casa entera.
+  if (partes[2] === "ventana") return json({ despierto: await despierto(db), ultimo: (await db.prepare("SELECT MAX(id) AS id FROM despertares WHERE fin IS NOT NULL").first()).id });
   if (partes[2] === "estado") return json(await estadoPanel(env, db));
   if (partes[2] === "conversacion") {
     try {
@@ -1793,7 +1864,7 @@ export default {
     }
     if (partes[1] === "todo") {
       const t = {};
-      for (const tabla of ["config", "registros", "mensajes", "despertares", "pasos", "pedidos", "charla", "llegada", "diario", "erratas", "nombres", "nombres_persona", "propositos", "cambios_modelo"]) t[tabla] = (await db.prepare(`SELECT * FROM ${tabla}`).all()).results;
+      for (const tabla of ["config", "registros", "mensajes", "despertares", "pasos", "pedidos", "charla", "llegada", "diario", "erratas", "nombres", "nombres_persona", "propositos", "cambios_modelo", "buzon", "ventanas"]) t[tabla] = (await db.prepare(`SELECT * FROM ${tabla}`).all()).results;
       t.config = t.config.filter((c) => !["alias", "telegram_secret"].includes(c.k));  // ni las casillas reales ni el secreto de Telegram salen de la casa
       return json(t);
     }

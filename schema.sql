@@ -100,3 +100,12 @@ CREATE TABLE IF NOT EXISTS erratas (
 CREATE TABLE IF NOT EXISTS nombres_persona (
   id INTEGER PRIMARY KEY, fecha TEXT NOT NULL, anterior TEXT NOT NULL, nuevo TEXT NOT NULL
 );
+
+-- El buzón: lo que la persona deja sin despertar al agente. Se abre cuando el agente arranca.
+CREATE TABLE IF NOT EXISTS buzon (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, creado TEXT NOT NULL, texto TEXT NOT NULL, abierto TEXT
+);
+-- La ventana: un emoji y una línea, que elige el agente. Cada cambio queda con fecha.
+CREATE TABLE IF NOT EXISTS ventanas (
+  id INTEGER PRIMARY KEY, fecha TEXT NOT NULL, emoji TEXT NOT NULL, estado TEXT NOT NULL
+);
