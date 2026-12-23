@@ -235,15 +235,23 @@ function ponerFoto(padre,src) {
   a.href=src; a.target="_blank"; a.rel="noopener"; a.className="foto";
   i.src=src; i.alt="Imagen adjunta"; i.loading="lazy";
 }
+const DIBUJOS={
+  copiar:'<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5.5 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v.5"/>',
+  listo:'<path d="m5 12.5 4.5 4.5L19 7.5"/>', fallo:'<path d="M7 7l10 10M17 7 7 17"/>'
+};
+function dibujar(boton,cual,dice) {
+  boton.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+DIBUJOS[cual]+"</svg>";
+  boton.title=dice; boton.setAttribute("aria-label",dice);
+}
 async function copiarTexto(boton,texto) {
   try { await navigator.clipboard.writeText(texto); }
   catch {
     const t=elemento(document.body,"textarea"); t.value=texto; t.select();
     const pudo=document.execCommand("copy"); t.remove();
-    if (!pudo) { boton.textContent="No se pudo"; return; }
+    if (!pudo) { dibujar(boton,"fallo","No se pudo copiar"); return; }
   }
-  boton.textContent="Copiado";
-  setTimeout(()=>boton.textContent="Copiar",1500);
+  dibujar(boton,"listo","Copiado");
+  setTimeout(()=>dibujar(boton,"copiar","Copiar"),1500);
 }
 function cuerpo(padre,texto) {
   const {limpio,fotos}=separar(texto);
@@ -253,8 +261,8 @@ function cuerpo(padre,texto) {
 }
 function botonCopiar(padre,texto) {
   if (!texto) return;
-  const b=elemento(padre,"button","Copiar");
-  b.type="button"; b.className="copiar"; b.setAttribute("aria-live","polite");
+  const b=elemento(padre,"button");
+  b.type="button"; b.className="copiar"; dibujar(b,"copiar","Copiar");
   b.onclick=()=>copiarTexto(b,texto);
 }
 const accion = datos => ejecutar(async () => {
