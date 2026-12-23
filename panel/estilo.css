@@ -165,8 +165,17 @@ input[type=text], input[type=number], select, textarea { background:var(--blanco
 .clip svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 .clip input { position:absolute; inset:0; opacity:0; cursor:pointer; }
 .clip:focus-within { outline:2px solid var(--acento); }
-.casa .carta .cartita { margin-left:auto; border:1px solid var(--linea); background:none; padding:0; }
+.cartita { display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 18px; border:1px solid var(--linea); border-radius:99px; background:none; color:var(--acento); font:inherit; font-weight:600; cursor:pointer; white-space:nowrap; }
+.cartita svg { width:21px; height:21px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 .cartita:hover { background:color-mix(in srgb,var(--acento) 10%,transparent); }
 .cartita[disabled] { opacity:.45; cursor:not-allowed; }
+.casa .carta #principal { margin-left:auto; white-space:nowrap; }
+@media (max-width:540px) {
+  .carta { position:relative; }
+  .casa .carta .clip { position:absolute; top:8px; right:0; }
+  .carta .botones { gap:6px; flex-wrap:nowrap; }
+  .cartita { border:0; padding:0; gap:6px; font-size:14px; }
+  .casa .carta #principal { padding:9px 14px; font-size:14px; }
+}
 :is(.dicho,#nota,details p) code { font-size:.92em; padding:1px 5px; border-radius:5px; background:color-mix(in srgb,var(--tinta) 8%,transparent); }
 .oculto { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }

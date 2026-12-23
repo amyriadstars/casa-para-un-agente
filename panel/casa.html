@@ -46,9 +46,9 @@ document.documentElement.dataset.luz = luzGuardada() || luzDeLaHora();
         <textarea id="mensaje" maxlength="8000"></textarea>
         <div id="adjunta" hidden><img id="vistaFoto" alt="La imagen que vas a mandar"><button type="button" class="enlace" id="quitarFoto">Quitar la imagen</button></div>
         <div class="botones">
-          <button class="boton" id="principal">Enviar</button>
+          <button type="button" class="cartita" id="alBuzon" title="Queda ahí sin despertarlo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="m4 7.5 8 6 8-6"/></svg>Dejar en el buzón</button>
           <label class="clip" title="Adjuntar una imagen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5 12.2 19.3a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/></svg><span class="oculto">Adjuntar una imagen</span><input type="file" id="archivoFoto" accept="image/*"></label>
-          <button type="button" class="clip cartita" id="alBuzon" title="Dejar en el buzón, sin despertarlo" aria-label="Dejar en el buzón, sin despertarlo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="m4 7.5 8 6 8-6"/></svg></button>
+          <button class="boton" id="principal">Enviar</button>
         </div>
         <p class="cuando" id="cuando"></p>
       </form>
@@ -203,9 +203,9 @@ function puertas() {
   $("principal").textContent = enVivo || casa.despierto ? "Enviar" : "Enviar y despertar";
   $("principal").title = "La charla en vivo la paga la casa; si llega a su límite, se usa el saldo del agente";
   $("cuando").textContent = enVivo ? "Están conversando." :
-    casa.despierto ? "Está despierto, en lo suyo. Lo que dejes en el buzón, con la cartita, lo lee la próxima vez." :
-    "Está durmiendo. " + (casa.estado === "pausada" ? "La casa está en pausa: lo que dejes en el buzón, con la cartita, lo lee cuando la reanudes." :
-    "Si preferís no despertarlo, la cartita lo deja en su buzón: lo lee " + (casa.proximo ? cerca(casa.proximo) :
+    casa.despierto ? "Está despierto, en lo suyo. Lo que dejes en el buzón lo lee la próxima vez." :
+    "Está durmiendo. " + (casa.estado === "pausada" ? "La casa está en pausa: lo que dejes en el buzón lo lee cuando la reanudes." :
+    "Lo que dejes en el buzón lo lee " + (casa.proximo ? cerca(casa.proximo) :
     casa.proximo === null ? "cuando algo lo despierte, porque apagó su reloj" : "dentro de un rato") + ".");
   $("enviar").hidden = cerrada;
 }
