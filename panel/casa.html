@@ -46,9 +46,9 @@ document.documentElement.dataset.luz = luzGuardada() || luzDeLaHora();
         <textarea id="mensaje" maxlength="8000"></textarea>
         <div id="adjunta" hidden><img id="vistaFoto" alt="La imagen que vas a mandar"><button type="button" class="enlace" id="quitarFoto">Quitar la imagen</button></div>
         <div class="botones">
-          <button class="boton" id="principal">Dejar en el buzón</button>
-          <button type="button" class="boton sec" id="otro">Despertarlo ahora</button>
+          <button class="boton" id="principal">Enviar</button>
           <label class="clip" title="Adjuntar una imagen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5 12.2 19.3a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/></svg><span class="oculto">Adjuntar una imagen</span><input type="file" id="archivoFoto" accept="image/*"></label>
+          <button type="button" class="clip cartita" id="alBuzon" title="Dejar en el buzón, sin despertarlo" aria-label="Dejar en el buzón, sin despertarlo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="m4 7.5 8 6 8-6"/></svg></button>
         </div>
         <p class="cuando" id="cuando"></p>
       </form>
@@ -134,7 +134,7 @@ document.documentElement.dataset.luz = luzGuardada() || luzDeLaHora();
 <script>
 const $ = id => document.getElementById(id);
 const k = new URLSearchParams(location.search).get("k");
-const fecha = x => new Date(x).toLocaleString();
+const fecha = x => new Date(x).toLocaleString("es");
 const usd = n => "USD " + Number(n).toFixed(6).replace(/0{1,4}$/, "");
 const campos = {
   asignacion: ["Presupuesto diario (USD)",0,2,0.000001],
@@ -187,7 +187,8 @@ luces.forEach(b => b.onclick = () => {
 });
 setInterval(() => { if (!luzGuardada()) poner(luzDeLaHora()); }, 300000);
 
-// En vivo: hablaron hace menos de quince minutos. Ahí Enter sigue la charla; si no, lo que escribís va al buzón.
+// Enviar le habla siempre ahora, y si duerme lo despierta: el botón lo dice. La cartita lo deja en el buzón.
+// En vivo: hablaron hace menos de quince minutos. Sólo cambia lo que dicen el botón y la línea de abajo.
 let enVivo = false;
 function cerca(x) {
   const d=new Date(x), dia=t=>new Date(t).toDateString(), hora=d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",hour12:false});
@@ -199,15 +200,13 @@ function puertas() {
   const cerrada=["cerrando","cerrada"].includes(casa.estado);
   enVivo = casa.charla.some(m => m.quien === "el" && m.en_vivo && Date.now() - new Date(m.creado) < 15 * 60000);
   document.body.dataset.despierto = casa.despierto || ocupandoCharla ? "si" : "no";
-  $("principal").textContent = enVivo ? "Enviar" : "Dejar en el buzón";
-  $("otro").textContent = enVivo ? "Dejar en el buzón" : casa.despierto ? "Hablarle ahora" : "Despertarlo ahora";
-  $("cuando").textContent = enVivo ? "Están conversando. Lo que mandes le llega ahora." :
-    casa.despierto ? "Está despierto, en lo suyo. Lo que dejes en el buzón lo lee la próxima vez." :
-    casa.estado === "pausada" ? "La casa está en pausa. Lo del buzón lo lee cuando la reanudes." :
-    casa.proximo ? "Está durmiendo. Lo va a leer cuando se despierte: " + cerca(casa.proximo) + "." :
-    casa.proximo === null ? "Está durmiendo y apagó su reloj. Lo va a leer cuando algo lo despierte." :
-    "Está durmiendo. Lo va a leer cuando se despierte, dentro de un rato.";
-  $("otro").title = enVivo ? "Espera ahí hasta que se despierte solo" : "La charla en vivo la paga la casa; si llega a su límite, se usa el saldo del agente";
+  $("principal").textContent = enVivo || casa.despierto ? "Enviar" : "Enviar y despertar";
+  $("principal").title = "La charla en vivo la paga la casa; si llega a su límite, se usa el saldo del agente";
+  $("cuando").textContent = enVivo ? "Están conversando." :
+    casa.despierto ? "Está despierto, en lo suyo. Lo que dejes en el buzón, con la cartita, lo lee la próxima vez." :
+    "Está durmiendo. " + (casa.estado === "pausada" ? "La casa está en pausa: lo que dejes en el buzón, con la cartita, lo lee cuando la reanudes." :
+    "Si preferís no despertarlo, la cartita lo deja en su buzón: lo lee " + (casa.proximo ? cerca(casa.proximo) :
+    casa.proximo === null ? "cuando algo lo despierte, porque apagó su reloj" : "dentro de un rato") + ".");
   $("enviar").hidden = cerrada;
 }
 let ocupandoCharla = false;
@@ -267,9 +266,35 @@ async function copiarTexto(boton,texto) {
   dibujar(boton,"listo","Copiado");
   setTimeout(()=>dibujar(boton,"copiar","Copiar"),1500);
 }
-function cuerpo(padre,texto) {
+// Negrita, itálica, código y títulos, como los escribe un modelo. Arma nodos, nunca HTML: lo que venga en el texto es texto.
+// Los guiones bajos no cuentan, porque las herramientas se llaman así.
+function renglon(padre,t) {
+  const marca=/`([^`]+)`|\*\*(?=\S)(.+?\*?)\*\*(?!\*)|\*(?=[^\s*])(.*?[^\s*])\*(?!\*)/g;
+  let desde=0;
+  for (const m of t.matchAll(marca)) {
+    padre.append(t.slice(desde,m.index));
+    if (m[1]!==undefined) elemento(padre,"code",m[1]);
+    else renglon(elemento(padre,m[2]!==undefined?"strong":"em"),m[2] ?? m[3]);
+    desde=m.index+m[0].length;
+  }
+  padre.append(t.slice(desde));
+}
+function conFormato(padre,texto) {
+  padre.replaceChildren();
+  texto.split("\n").forEach((linea,i)=>{
+    if (i) padre.append("\n");
+    const titulo=/^#{1,6}\s+(.+)$/.exec(linea), punto=/^(\s*)[-*]\s+(.+)$/.exec(linea);
+    if (titulo) renglon(elemento(padre,"strong"),titulo[1]);
+    else if (punto) { padre.append(punto[1]+"• "); renglon(padre,punto[2]); }
+    else renglon(padre,linea);
+  });
+}
+function cuerpo(padre,texto,formato) {
   const {limpio,fotos}=separar(texto);
-  if (limpio) elemento(padre,"div",limpio).className="dicho";
+  if (limpio) {
+    const d=elemento(padre,"div",limpio); d.className="dicho";
+    if (formato) conFormato(d,limpio);
+  }
   fotos.forEach(id=>ponerFoto(padre,"/imagen/"+id));
   return limpio;
 }
@@ -345,7 +370,7 @@ function lista(id, dibujar, filas=casa[id]) {
 function detalle(padre,titulo,texto) {
   const d=elemento(padre,"details");
   elemento(d,"summary",titulo);
-  elemento(d,"p",texto);
+  conFormato(elemento(d,"p"),texto || "");
 }
 function pintar() {
   const cerrada=["cerrando","cerrada"].includes(casa.estado);
@@ -379,7 +404,7 @@ function pintar() {
   $("proponer").hidden=cerrada || casa.cambios_modelo.some(x=>x.estado==="pendiente");
   registroDeCambios();
   $("fechaNota").textContent=casa.fechaNota?"Nota actual · "+fecha(casa.fechaNota):"Nota actual";
-  $("nota").textContent=casa.nota || "Sin nota actual.";
+  conFormato($("nota"),casa.nota || "Sin nota actual.");
   $("punta").textContent="Propósito inicial: "+(casa.punta || "abierto");
   $("trabajo").textContent="Su parte en la casa: "+(casa.trabajo || "sin definir");
   $("informe").value=casa.informe;
@@ -395,7 +420,7 @@ function pintar() {
     elemento(burbuja,"div",(propio?"Vos":casa.nombre)+" · "+fecha(m.creado)).className="quien";
     const cartero=propio && m.texto.startsWith("[por el buzón] ");
     if (cartero) burbuja.firstChild.textContent+=" · por el buzón";
-    const dicho=cuerpo(burbuja,cartero ? m.texto.slice(15) : m.texto);
+    const dicho=cuerpo(burbuja,cartero ? m.texto.slice(15) : m.texto,!propio);
     if (m.quien==="el" && m.herramientas!==undefined) {
       const resumen=m.herramientas===null?"Sin datos de herramientas para este mensaje":
         m.herramientas.length?"En este turno · "+m.herramientas.join(" · "):"Sin llamadas a herramientas";
@@ -446,6 +471,7 @@ function pintar() {
 $("actualizar").onclick=()=>ejecutar(async()=>{});
 $("mensaje").addEventListener("keydown", e => {
   if (e.key !== "Enter" || e.shiftKey || e.isComposing || e.keyCode === 229) return;
+  if (matchMedia("(pointer:coarse)").matches) return;  // en el celular, Enter baja de renglón
   e.preventDefault();
   if (!e.repeat && (e.currentTarget.value.trim() || foto)) e.currentTarget.form.requestSubmit();
 });
@@ -481,7 +507,7 @@ $("mensaje").addEventListener("paste",e=>{
   if (f) { e.preventDefault(); adjuntar(f); }
 });
 let intento;
-const trabar=v=>{ $("mensaje").disabled=$("principal").disabled=$("otro").disabled=$("archivoFoto").disabled=v; };
+const trabar=v=>{ $("mensaje").disabled=$("principal").disabled=$("alBuzon").disabled=$("archivoFoto").disabled=v; };
 async function hablar() {
   const campo=$("mensaje"), texto=campo.value, hilo=$("hilo"), imagen=foto;
   if (ocupado || !texto.trim() && !imagen) return;
@@ -537,8 +563,8 @@ async function dejar() {
   trabar(false);
   if (!quedo) $("aviso").textContent+=" Conservamos tu texto.";
 }
-$("enviar").onsubmit=e=>{ e.preventDefault(); enVivo ? hablar() : dejar(); };
-$("otro").onclick=()=>enVivo ? dejar() : hablar();
+$("enviar").onsubmit=e=>{ e.preventDefault(); hablar(); };
+$("alBuzon").onclick=dejar;
 // La ventana se prende y se apaga sola. Si terminó un despertar, se vuelve a leer la casa.
 let ultimo;
 setInterval(async()=>{

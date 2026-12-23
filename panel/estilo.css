@@ -165,4 +165,8 @@ input[type=text], input[type=number], select, textarea { background:var(--blanco
 .clip svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 .clip input { position:absolute; inset:0; opacity:0; cursor:pointer; }
 .clip:focus-within { outline:2px solid var(--acento); }
+.casa .carta .cartita { margin-left:auto; border:1px solid var(--linea); background:none; padding:0; }
+.cartita:hover { background:color-mix(in srgb,var(--acento) 10%,transparent); }
+.cartita[disabled] { opacity:.45; cursor:not-allowed; }
+:is(.dicho,#nota,details p) code { font-size:.92em; padding:1px 5px; border-radius:5px; background:color-mix(in srgb,var(--tinta) 8%,transparent); }
 .oculto { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
