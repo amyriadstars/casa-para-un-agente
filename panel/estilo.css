@@ -150,3 +150,18 @@ input[type=text], input[type=number], select, textarea { background:var(--blanco
 .quien { font-size:12px; color:var(--suave); }
 .casa .carta label { margin:0; }
 .fijo, .dato, .texto-agente { background:var(--blanco); }
+
+/* Copiar y las imágenes */
+.dicho { white-space:pre-wrap; }
+.copiar { border:0; background:none; padding:4px 0 0; color:var(--suave); font:inherit; font-size:12px; text-decoration:underline; text-underline-offset:2px; cursor:pointer; }
+.copiar:hover { color:var(--tinta); }
+.casa .msg { white-space:normal; }
+.foto { display:block; margin-top:8px; }
+.foto img { display:block; max-width:100%; max-height:260px; border-radius:10px; }
+#adjunta { display:flex; align-items:center; gap:12px; }
+#adjunta img { height:72px; border-radius:8px; border:1px solid var(--linea); }
+.casa .carta .clip { display:grid; place-items:center; width:44px; height:44px; border-radius:99px; color:var(--acento); cursor:pointer; position:relative; }
+.clip svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.clip input { position:absolute; inset:0; opacity:0; cursor:pointer; }
+.clip:focus-within { outline:2px solid var(--acento); }
+.oculto { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }

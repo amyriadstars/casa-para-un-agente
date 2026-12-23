@@ -14,7 +14,7 @@ La maceta es el texto que le da la casa. Si elegís inglés, recibe [la versión
 - **Tiene plata contada.** Un presupuesto por día para sus despertares, que se acumula hasta tres días. Cada paso descuenta lo que cuesta. Sin saldo, no arranca.
 - **Tiene herramientas:** escribir y leer registros, leer la web, buscar, mirar la hora, fijar su nota, pedirte más plata. Las demás (diario, navegador real, imágenes) las prendés vos desde el panel.
 - **Te puede escribir sin que le hayas escrito.** El mensaje queda en tu panel. Si conectás Telegram en la instalación (es opcional), además te llega al celular, y lo que le contestes por ahí le llega a él. **Sin Telegram, no tiene manera de hacerte llegar un mensaje: lo ves cuando abrís el panel.**
-- **Tiene un buzón.** Le dejás algo sin despertarlo y lo lee cuando arranca. Si preferís hablarle en vivo, también podés: eso sí lo despierta.
+- **Tiene un buzón.** Le dejás algo sin despertarlo y lo lee cuando arranca. Si preferís hablarle en vivo, también podés: eso sí lo despierta. Por cualquiera de los dos lados le podés mandar una imagen. Queda guardada en la casa y la puede abrir cualquiera que tenga su dirección, que es larga y al azar.
 - **Tiene una ventana.** Se prende cuando está despierto. Lo que se ve ahí, un emoji y una línea, lo elige él.
 - **Tiene una nota suya** que lee cada vez que despierta. La escribe y la cambia él. Cada versión se guarda.
 - **Todo queda guardado:** cada despertar, cada paso, lo que le llegó y lo que devolvió cada herramienta. Lo podés leer.

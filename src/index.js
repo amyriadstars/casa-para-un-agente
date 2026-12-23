@@ -777,7 +777,8 @@ async function despertar(env, motivo) {
     `Saldo: ${(saldo * 100).toFixed(2)} centavos de dólar (asignación: ${(asig * 100).toFixed(0)} por día). Modelo: ${modelo}.`;
   // llegó ese pendiente al despertar?"). Antes no se guardaba; la nota fija se reconstruía de los pasos.
   try { await db.prepare("UPDATE despertares SET entrada = ? WHERE id = ?").bind(reloj, id).run(); } catch { /* sin la columna, sigue */ }
-  const mensajes = [{ role: "system", content: await sistema(db) }, { role: "user", content: reloj }];
+  const fotos = await fotosDelBuzon(db, cartas);
+  const mensajes = [{ role: "system", content: await sistema(db) }, { role: "user", content: fotos.length ? [{ type: "text", text: reloj }, ...fotos] : reloj }];
   const pagaLectura = motivo === "mensaje" && (await conf(db, "despierta_familia")) === "1";
   if (motivo === "mensaje") await ponerConf(db, "despierta_familia", "0");
   // Antes de pensar: lo que conteste con escribirte tiene que quedar abajo de lo que le dejaron.
@@ -915,16 +916,36 @@ function vincular(db, id) {
   return db.prepare("INSERT INTO respuestas_panel(mensaje,despertar) SELECT MAX(id),? FROM charla").bind(id);
 }
 
+// Las imágenes que manda la persona. En el texto queda una marca con la dirección; el panel la muestra como foto.
+const FOTO_MAX = 1_800_000;  // en base64: una fila de la base no puede pasar de 2 MB
+const FOTO = /\/imagen\/([a-z0-9]+)/;
+const fotoValida = (f) => typeof f === "string" && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(f) && f.length < FOTO_MAX;
+async function guardarFoto(db, imagen) {
+  if (!fotoValida(imagen)) return null;
+  const id = Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => b.toString(36).padStart(2, "0")).join("");
+  await db.prepare("INSERT INTO imagenes (id, creado, descripcion, datos) VALUES (?,?,?,?)").bind(id, ahora(), "De la persona responsable", imagen.split(",")[1]).run();
+  return id;
+}
+async function marcaFoto(db, id) {
+  const otraVez = (await conf(db, "mirar_imagenes")) === "si" ? "; la podés volver a mirar con mirar_imagen" : "";
+  return `[Con una imagen: ${await urlCasa(db)}/imagen/${id}${otraVez}]`;
+}
+const conFoto = (texto, marca) => (texto ? texto + "\n\n" : "") + marca;
+async function fotosDelBuzon(db, cartas) {
+  const partes = [];
+  for (const x of cartas.slice(-4)) {  // cuatro por despertar; de las otras le queda la dirección
+    const id = FOTO.exec(x.texto)?.[1];
+    const f = id && await db.prepare("SELECT datos FROM imagenes WHERE id = ?").bind(id).first();
+    if (f) partes.push({ type: "text", text: `La imagen que te dejó el ${local(x.creado)}:` }, { type: "image_url", image_url: { url: "data:image/jpeg;base64," + f.datos } });
+  }
+  return partes;
+}
+
 async function charlar(env, texto, imagen, turno) {
   const db = env.DB;
-  // así que va directo, sin descripción intermedia. Queda guardada como las suyas, para que pueda volver a mirarla.
-  let dataUrl = null;
-  if (imagen && /^data:image\/(jpeg|png|webp);base64,/.test(imagen) && imagen.length < 4_000_000) {
-    dataUrl = imagen;
-    const id = Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => b.toString(36).padStart(2, "0")).join("");
-    await db.prepare("INSERT INTO imagenes (id, creado, descripcion, datos) VALUES (?,?,?,?)").bind(id, ahora(), "De la persona responsable, por la conversación", imagen.split(",")[1]).run();
-    texto = (texto ? texto + "\n\n" : "") + `[Te mandaron una imagen por la conversación. Queda en ${await urlCasa(db)}/imagen/${id}; la podés volver a mirar con mirar_imagen.]`;
-  }
+  // Los modelos del menú ven imágenes: va directo, sin descripción intermedia, y queda guardada para volver a mirarla.
+  const foto = imagen ? await guardarFoto(db, imagen) : null;
+  if (foto) texto = conFoto(texto, await marcaFoto(db, foto));
   const creado = ahora();
   const entrada = db.prepare("INSERT INTO charla (creado, quien, texto) VALUES (?,?,?)").bind(creado, "responsable", texto);
   // Si se perdió la respuesta HTTP, un reintento inmediato recupera el turno ya guardado.
@@ -951,9 +972,10 @@ async function charlar(env, texto, imagen, turno) {
     content: (await sistema(db)) + (novedades ? "\n\nNovedades de la casa: " + novedades : "") + (nota ? `\n\n---\n\n# Tu nota fija\n\n${nota}` : "") + `\n\n---\n\n# Ahora\n\nEstás en una conversación con la persona responsable, en vivo. La conversación queda abierta después de cada respuesta: la persona puede contestarte en un minuto o en un rato. Es ${fechaLarga()} (hora de Buenos Aires). Cada mensaje lleva su hora: así ves cuánto tiempo pasó entre uno y otro. ${pagaCasa ? "Esta charla la paga la casa." : "Esta charla usa tu saldo."} Lo que quieras recordar después de la charla, anotalo en tus registros.`,
   }];
   for (const m of hist) mensajes.push({ role: m.quien === "responsable" ? "user" : "assistant", content: `[${local(m.creado)}] ${m.texto}` });
-  if (dataUrl) {
+  const deAntes = await fotosDelBuzon(db, cartas);
+  if (foto || deAntes.length) {
     const ultimo = mensajes[mensajes.length - 1];
-    ultimo.content = [{ type: "text", text: ultimo.content }, { type: "image_url", image_url: { url: dataUrl } }];
+    ultimo.content = [...deAntes, { type: "text", text: ultimo.content }, ...(foto ? [{ type: "image_url", image_url: { url: imagen } }] : [])];
   }
   const { pasos, costo, final, falloModelo } = await pensar(env, db, id, mensajes, { pagaCasa, maxPasos: 10 });
   if (pasos) await recibidas(db, noticias);
@@ -961,6 +983,7 @@ async function charlar(env, texto, imagen, turno) {
   if (!falloModelo) {
     await db.batch([db.prepare(vinculos), ...abrirBuzon(db, cartas), entrada, db.prepare("INSERT INTO charla (creado, quien, texto) VALUES (?,?,?)").bind(ahora(), "el", respuesta), vincular(db, id), marca]);
   }
+  else if (foto) await db.prepare("DELETE FROM imagenes WHERE id = ?").bind(foto).run();  // el reintento la vuelve a mandar
   await db.prepare("UPDATE despertares SET fin = ?, pasos = ?, costo = ?, final = ? WHERE id = ?").bind(ahora(), pasos, costo, respuesta.slice(0, 20000), id).run();
   return falloModelo ? null : respuesta;
 }
@@ -1383,12 +1406,18 @@ const SIN_ABRIR_MAX = 20;
 async function accionBuzon(db, b) {
   if (["cerrada","cerrando"].includes(await conf(db,"estado_casa"))) return json({ error: "Casa cerrada o en cierre." },409);
   if (b.accion === "buzon_sacar") {
-    const r = await db.prepare("DELETE FROM buzon WHERE id = ? AND abierto IS NULL").bind(Number(b.id) || 0).run();
-    return r.meta.changes ? json({ ok: true }) : json({ error: "Eso ya lo abrió: quedó en la conversación." },409);
+    const x = await db.prepare("DELETE FROM buzon WHERE id = ? AND abierto IS NULL RETURNING texto").bind(Number(b.id) || 0).first();
+    const foto = x && FOTO.exec(x.texto)?.[1];
+    if (foto) await db.prepare("DELETE FROM imagenes WHERE id = ? AND descripcion = 'De la persona responsable'").bind(foto).run();
+    return x ? json({ ok: true }) : json({ error: "Eso ya lo abrió: quedó en la conversación." },409);
   }
-  const texto = String(b.texto || "").trim();
-  if (!texto || texto.length > 8000) return json({ error: "Escribí algo, hasta 8000 caracteres." },400);
+  let texto = String(b.texto || "").trim();
+  if (b.imagen && !fotoValida(b.imagen)) return json({ error: "Esa imagen no se pudo leer, o es muy pesada." },400);
+  if ((!texto && !b.imagen) || texto.length > 8000) return json({ error: "Escribí algo, hasta 8000 caracteres." },400);
+  const foto = b.imagen ? await guardarFoto(db, b.imagen) : null;
+  if (foto) texto = conFoto(texto, await marcaFoto(db, foto));
   const r = await db.prepare("INSERT INTO buzon (creado,texto) SELECT ?,? WHERE (SELECT COUNT(*) FROM buzon WHERE abierto IS NULL) < ?").bind(ahora(), texto, SIN_ABRIR_MAX).run();
+  if (!r.meta.changes && foto) await db.prepare("DELETE FROM imagenes WHERE id = ?").bind(foto).run();
   return r.meta.changes ? json({ ok: true }) : json({ error: `El buzón está lleno: hay ${SIN_ABRIR_MAX} cosas sin abrir.` },409);
 }
 
@@ -1804,6 +1833,7 @@ export default {
         const b = await req.json().catch(() => ({}));
         const t = String(b.texto || "").trim().slice(0, 8000);
         if (!t && !b.imagen) return json({ error: "vacío" }, 400);
+        if (b.imagen && !fotoValida(b.imagen)) return json({ error: "Esa imagen no se pudo leer, o es muy pesada." }, 400);
         return exclusivo(env.DB, async () => {
           if (["cerrada","cerrando"].includes(await conf(env.DB,"estado_casa"))) return json({error:"Casa cerrada."},409);
           const turno = typeof b.turno === "string" && /^[a-f0-9-]{36}$/.test(b.turno) ? b.turno : "";

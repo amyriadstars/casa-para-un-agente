@@ -43,10 +43,12 @@ document.documentElement.dataset.luz = luzGuardada() || luzDeLaHora();
       <div id="buzon" aria-live="polite"></div>
       <form id="enviar" class="carta">
         <label for="mensaje">Tu mensaje</label>
-        <textarea id="mensaje" maxlength="8000" required></textarea>
+        <textarea id="mensaje" maxlength="8000"></textarea>
+        <div id="adjunta" hidden><img id="vistaFoto" alt="La imagen que vas a mandar"><button type="button" class="enlace" id="quitarFoto">Quitar la imagen</button></div>
         <div class="botones">
           <button class="boton" id="principal">Dejar en el buzón</button>
           <button type="button" class="boton sec" id="otro">Despertarlo ahora</button>
+          <label class="clip" title="Adjuntar una imagen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5 12.2 19.3a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/></svg><span class="oculto">Adjuntar una imagen</span><input type="file" id="archivoFoto" accept="image/*"></label>
         </div>
         <p class="cuando" id="cuando"></p>
       </form>
@@ -222,6 +224,39 @@ async function ejecutar(tarea) {
   } catch(e) { $("aviso").textContent=e.message; }
   finally { ocupado=false; }
 }
+// En el texto, una imagen es una marca con su dirección. Acá se separan, para mostrar una y copiar la otra.
+function separar(texto) {
+  const fotos=[];
+  const limpio=texto.replace(/\s*\[[^[\]]*\/imagen\/([a-z0-9]+)[^[\]]*\]/g,(_,id)=>{ fotos.push(id); return ""; });
+  return {limpio:limpio.trim(), fotos};
+}
+function ponerFoto(padre,src) {
+  const a=elemento(padre,"a"), i=elemento(a,"img");
+  a.href=src; a.target="_blank"; a.rel="noopener"; a.className="foto";
+  i.src=src; i.alt="Imagen adjunta"; i.loading="lazy";
+}
+async function copiarTexto(boton,texto) {
+  try { await navigator.clipboard.writeText(texto); }
+  catch {
+    const t=elemento(document.body,"textarea"); t.value=texto; t.select();
+    const pudo=document.execCommand("copy"); t.remove();
+    if (!pudo) { boton.textContent="No se pudo"; return; }
+  }
+  boton.textContent="Copiado";
+  setTimeout(()=>boton.textContent="Copiar",1500);
+}
+function cuerpo(padre,texto) {
+  const {limpio,fotos}=separar(texto);
+  if (limpio) elemento(padre,"div",limpio).className="dicho";
+  fotos.forEach(id=>ponerFoto(padre,"/imagen/"+id));
+  return limpio;
+}
+function botonCopiar(padre,texto) {
+  if (!texto) return;
+  const b=elemento(padre,"button","Copiar");
+  b.type="button"; b.className="copiar"; b.setAttribute("aria-live","polite");
+  b.onclick=()=>copiarTexto(b,texto);
+}
 const accion = datos => ejecutar(async () => {
   await consultar("/panel/api/casa",datos);
   return "Guardado.";
@@ -304,7 +339,7 @@ function pintar() {
     const sobre=elemento($("buzon"),"div");
     sobre.className="sobre";
     elemento(sobre,"div","En su buzón, sin abrir · "+fecha(x.creado)).className="quien";
-    elemento(sobre,"p",x.texto);
+    cuerpo(sobre,x.texto);
     if (cerrada) continue;
     const sacar=elemento(sobre,"button","Sacarlo");
     sacar.className="enlace"; sacar.type="button";
@@ -339,12 +374,13 @@ function pintar() {
     elemento(burbuja,"div",(propio?"Vos":casa.nombre)+" · "+fecha(m.creado)).className="quien";
     const cartero=propio && m.texto.startsWith("[por el buzón] ");
     if (cartero) burbuja.firstChild.textContent+=" · por el buzón";
-    burbuja.append(cartero ? m.texto.slice(15) : m.texto);
+    const dicho=cuerpo(burbuja,cartero ? m.texto.slice(15) : m.texto);
     if (m.quien==="el" && m.herramientas!==undefined) {
       const resumen=m.herramientas===null?"Sin datos de herramientas para este mensaje":
         m.herramientas.length?"En este turno · "+m.herramientas.join(" · "):"Sin llamadas a herramientas";
       elemento(burbuja,"div",resumen).className="quien";
     }
+    botonCopiar(burbuja,dicho);
   }
   $("hilo").scrollTop=$("hilo").scrollHeight;
   lista("notas",(p,x)=>detalle(p,"Versión hasta "+fecha(x.hasta),x.texto));
@@ -390,21 +426,54 @@ $("actualizar").onclick=()=>ejecutar(async()=>{});
 $("mensaje").addEventListener("keydown", e => {
   if (e.key !== "Enter" || e.shiftKey || e.isComposing || e.keyCode === 229) return;
   e.preventDefault();
-  if (!e.repeat && e.currentTarget.value.trim()) e.currentTarget.form.requestSubmit();
+  if (!e.repeat && (e.currentTarget.value.trim() || foto)) e.currentTarget.form.requestSubmit();
+});
+// La imagen se achica en la computadora antes de salir: 1280 de lado, y más chica si pesa.
+let foto=null;
+function ponerAdjunta(datos) {
+  foto=datos;
+  $("adjunta").hidden=!datos;
+  if (datos) $("vistaFoto").src=datos; else $("vistaFoto").removeAttribute("src");
+  $("archivoFoto").value="";
+}
+async function adjuntar(archivo) {
+  if (!archivo) return;
+  const url=URL.createObjectURL(archivo);
+  try {
+    const i=new Image(); i.src=url; await i.decode();
+    let lado=1280, datos;
+    do {
+      const k=Math.min(1,lado/Math.max(i.naturalWidth,i.naturalHeight)), l=document.createElement("canvas");
+      l.width=Math.max(1,Math.round(i.naturalWidth*k)); l.height=Math.max(1,Math.round(i.naturalHeight*k));
+      const x=l.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,l.width,l.height); x.drawImage(i,0,0,l.width,l.height);
+      datos=l.toDataURL("image/jpeg",.85); lado*=.75;
+    } while (datos.length>1500000 && lado>300);
+    ponerAdjunta(datos);
+    $("aviso").textContent="";
+  } catch { $("aviso").textContent="No se pudo leer esa imagen. Probá con un JPG o un PNG."; }
+  finally { URL.revokeObjectURL(url); }
+}
+$("archivoFoto").onchange=e=>adjuntar(e.target.files[0]);
+$("quitarFoto").onclick=()=>ponerAdjunta(null);
+$("mensaje").addEventListener("paste",e=>{
+  const f=[...e.clipboardData.files].find(x=>x.type.startsWith("image/"));
+  if (f) { e.preventDefault(); adjuntar(f); }
 });
 let intento;
-const trabar=v=>{ $("mensaje").disabled=$("principal").disabled=$("otro").disabled=v; };
+const trabar=v=>{ $("mensaje").disabled=$("principal").disabled=$("otro").disabled=$("archivoFoto").disabled=v; };
 async function hablar() {
-  const campo=$("mensaje"), texto=campo.value, hilo=$("hilo");
-  if (ocupado || !texto.trim()) return;
-  if (intento?.texto!==texto) intento={texto, turno:crypto.randomUUID()};
+  const campo=$("mensaje"), texto=campo.value, hilo=$("hilo"), imagen=foto;
+  if (ocupado || !texto.trim() && !imagen) return;
+  if (intento?.texto!==texto || intento.imagen!==imagen) intento={texto, imagen, turno:crypto.randomUUID()};
   const propuesta=casa.cambios_modelo.find(x=>x.estado==="pendiente");
   const propio=elemento(hilo,"div",texto);
   propio.className="msg hu";
+  if (imagen) ponerFoto(propio,imagen);
   const espera=elemento(hilo,"div","Pensando…");
   espera.className="msg ag";
   hilo.scrollTop=hilo.scrollHeight;
   campo.value="";
+  ponerAdjunta(null);
   trabar(true);
   ocupandoCharla=true;
   document.body.dataset.despierto="si";
@@ -426,6 +495,7 @@ async function hablar() {
     propio.remove();
     espera.remove();
     campo.value=texto;
+    ponerAdjunta(imagen);
     puertas();
     $("aviso").textContent+=" Conservamos tu texto. Podés reintentar.";
   }
@@ -433,13 +503,14 @@ async function hablar() {
 }
 async function dejar() {
   const campo=$("mensaje"), texto=campo.value;
-  if (ocupado || !texto.trim()) return;
+  if (ocupado || !texto.trim() && !foto) return;
   trabar(true);
   let quedo=false;
   await ejecutar(async()=>{
-    await consultar("/panel/api/casa",{accion:"buzon",texto});
+    await consultar("/panel/api/casa",{accion:"buzon",texto,imagen:foto});
     quedo=true;
     campo.value="";
+    ponerAdjunta(null);
     return "Quedó en su buzón.";
   });
   trabar(false);
