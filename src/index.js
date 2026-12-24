@@ -178,7 +178,7 @@ async function acreditar(db) {
 
 // Lo que paga la casa se suma también por día. Si el día pasa el tope (config.tope_casa_dia, en dólares; 0,05 si
 // no hay), frena todo lo que paga la casa hasta el otro día ("que se acaben y no le dejen actuar"): la charla de
-const TOPE_CASA_DIA = 0.05;
+const TOPE_CASA_DIA = 0.25;
 async function sumarCasa(env, db, c) {
   if (!c) return;
   await ponerConf(db, "gasto_casa", ((parseFloat(await conf(db, "gasto_casa")) || 0) + c).toFixed(6));
@@ -190,7 +190,7 @@ async function sumarCasa(env, db, c) {
   if (d.usd >= tope && !d.avisado && env && env.TELEGRAM_TOKEN && chat) {
     d.avisado = true;
     {
-      try { await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chat, text: `🧾 [la casa] Hoy la casa ya pagó ${(d.usd * 100).toFixed(1)} centavos, y el tope es ${(tope * 100).toFixed(0)}. Si queda saldo del agente, la charla puede continuar con ese saldo.` }) }); } catch {}
+      try { await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chat, text: T`🧾 [la casa] Hoy la casa ya pagó ${(d.usd * 100).toFixed(1)} centavos, y el tope es ${(tope * 100).toFixed(0)}. Pueden seguir charlando: ahora se usa el saldo del agente. Para que no pase, subí «La casa cubre por día» en el panel, en Condiciones → Lo que se puede cambiar.` }) }); } catch {}
     }
   }
   await ponerConf(db, "gasto_casa_hoy", JSON.stringify(d));
@@ -593,8 +593,9 @@ async function usar(env, db, despertar, nombre, a) {
       return T`Mandado por Telegram (${n + 1} de ${TOPE_TELEGRAM} hoy).`;
     }
     case "escribir": {
-      const clave = String(a.para || "").trim().toLowerCase();
       const CONT = await contactos(db);
+      let clave = String(a.para || "").trim().toLowerCase();
+      clave = Object.keys(CONT).find((k) => String(CONT[k]).toLowerCase() === clave) || clave;  // también vale la dirección de un contacto
       let destino = CONT[clave];
       if (!destino) {
         const conocido = await db.prepare("SELECT de FROM mensajes WHERE direccion = 'entra' AND lower(de) = ?").bind(clave).first();
@@ -937,7 +938,9 @@ async function herramientasActivas(env, db) {
   // Con Telegram conectado, la herramienta lo dice de entrada: la novedad se lee una vez y después se pierde (24 dic 2026).
   if (await telegramListo(env, db)) activas = activas.map(h => h.function.name !== "escribirte" ? h : { ...h, function: { ...h.function,
     description: T`Le escribís por Telegram a la persona responsable: le llega al celular, y también queda en la conversación del panel. Es la única herramienta para mandar Telegram en esta casa. Hasta 10 por día (día calendario). Es para escribirle vos primero: cuando te escribe por Telegram, tu respuesta le llega sola.` } });
-  return activas.map(paraElAgente);
+  // Y la de mandar mails dice de entrada quiénes son sus contactos: si no, los descubre cuando la casa le dice que no.
+  const quienes = Object.keys(await contactos(db)).map(contacto).join(", ");
+  return activas.map(paraElAgente).map(h => h.function.name !== nombreTool("escribir") || !quienes ? h : { ...h, function: { ...h.function, description: h.function.description + T` Tus contactos: ${quienes}.` } });
 }
 
 // Hay modelos que anuncian ("lo pongo yo:") y cierran el turno sin llamar a la herramienta (visto dos veces el 24 dic 2026).
@@ -1064,6 +1067,22 @@ async function fotosDelBuzon(db, cartas) {
   return partes;
 }
 
+// Lo que hizo en sus últimos turnos, anotado por la casa (24 dic 2026). De los turnos anteriores él conserva sólo lo que dijo: si dijo
+// "ya le escribí" sin haberlo hecho, lo lee y se lo cree; y si le piden un dato que le dio una herramienta, ya no lo tiene.
+async function loQueHizo(db, antesDe) {
+  const turnos = (await db.prepare("SELECT id, inicio FROM despertares WHERE id < ? AND pasos > 0 ORDER BY id DESC LIMIT 8").bind(antesDe).all()).results.reverse();
+  if (!turnos.length) return "";
+  const pasos = (await db.prepare("SELECT despertar, herramienta, entrada, substr(salida,1,400) AS salida FROM pasos WHERE herramienta IS NOT NULL AND despertar >= ? AND despertar < ? ORDER BY id").bind(turnos[0].id, antesDe).all()).results;
+  const corto = (t, n) => { const x = String(t ?? "").replace(/\s+/g, " ").trim(); return x.length > n ? x.slice(0, n) + "…" : x; };
+  const renglones = turnos.flatMap((t) => {
+    const suyos = pasos.filter((x) => x.despertar === t.id).slice(0, 8);
+    if (!suyos.length) return [T`- ${local(t.inicio)} · no usaste ninguna herramienta`];
+    return suyos.map((x) => { let para = ""; try { const e = JSON.parse(x.entrada); para = contacto(e.para || "") || e.titulo || e.url || ""; } catch { /* sin datos */ }
+      return `- ${local(t.inicio)} · ${nombreTool(x.herramienta)}${para ? ` (${corto(para, 60)})` : ""} → ${corto(x.salida, 160)}`; });
+  });
+  return T`\n\n---\n\n# Lo que hiciste en tus últimos turnos\n\nLo anota la casa. Si dijiste que hiciste algo y acá no figura, no está hecho.\n\n` + renglones.join("\n");
+}
+
 // Telegram es la misma conversación que el panel (24 dic 2026): la persona escribe, él contesta ahí, y todo queda en un hilo.
 // Lo que entra se guarda primero. Si hay otro turno en curso, o se corta, el latido lo contesta en el minuto siguiente.
 const tgApi = (env) => (env.MODELO_FALSO === "1" && env.TELEGRAM_API) || "https://api.telegram.org";
@@ -1124,7 +1143,7 @@ async function charlar(env, texto, imagen, turno, telegram) {
     await acreditar(db);
     if (Number(await conf(db,"saldo")) <= 0) {
       await db.batch([entrada, marca]);
-      return T`[la casa] Sin saldo para responder. Tu mensaje quedó guardado.`;
+      return T`[la casa] Sin saldo para responder. Tu mensaje quedó guardado. Para seguir hoy, subí «La casa cubre por día» en el panel, en Condiciones → Lo que se puede cambiar.`;
     }
   }
   const modelo = await conf(db, "modelo");
@@ -1138,7 +1157,7 @@ async function charlar(env, texto, imagen, turno, telegram) {
   const nota = await conf(db, "nota_fija");
   const mensajes = [{
     role: "system",
-    content: (await sistema(db)) + (novedades ? T`\n\nNovedades de la casa: ` + novedades : "") + (nota ? `\n\n---\n\n# Tu nota fija\n\n${nota}` : "") + T`\n\n---\n\n# Ahora\n\nEstás en una conversación con la persona responsable, en vivo. La conversación queda abierta después de cada respuesta: la persona puede contestarte en un minuto o en un rato. Es ${fechaLarga()} (hora de ${zonaNombre()}). Cada mensaje lleva su hora: así ves cuánto tiempo pasó entre uno y otro. ${pagaCasa ? T`Esta charla la paga la casa.` : T`Esta charla usa tu saldo.`} Lo que quieras recordar después de la charla, anotalo en tus registros.` + (telegram ? T` La persona te escribe por Telegram: lo que contestes le llega ahí, sin usar escribirte.` : ""),
+    content: (await sistema(db)) + (novedades ? T`\n\nNovedades de la casa: ` + novedades : "") + (nota ? `\n\n---\n\n# Tu nota fija\n\n${nota}` : "") + T`\n\n---\n\n# Ahora\n\nEstás en una conversación con la persona responsable, en vivo. La conversación queda abierta después de cada respuesta: la persona puede contestarte en un minuto o en un rato. Es ${fechaLarga()} (hora de ${zonaNombre()}). Cada mensaje lleva su hora: así ves cuánto tiempo pasó entre uno y otro. ${pagaCasa ? T`Esta charla la paga la casa.` : T`Esta charla usa tu saldo.`} Lo que quieras recordar después de la charla, anotalo en tus registros.` + (telegram ? T` La persona te escribe por Telegram: lo que contestes le llega ahí, sin usar escribirte.` : "") + (await loQueHizo(db, id)),
   }];
   for (const m of hist) mensajes.push({ role: m.quien === "responsable" ? "user" : "assistant", content: `[${local(m.creado)}] ${enIngles() ? m.texto.replace(/^\[por el buzón\]/, "[through the mailbox]").replace(/^\[por Telegram\]/, "[on Telegram]") : m.texto}` });
   const deAntes = await fotosDelBuzon(db, [...cartas, ...(telegram || [])]);
@@ -1879,7 +1898,7 @@ const CASA = {
       // conversación es la del panel. Se le dice a la persona, y no se guarda.
       if (["cerrada","cerrando"].includes(await conf(env.DB,"estado_casa"))) return json({ok:true});
       if ((await conf(env.DB, "inicio_cerrado")) !== "1") {
-        if (env.TELEGRAM_TOKEN) await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chat, text: "La casa todavía no abrió: esto no le llega al agente. Su primera conversación es la del panel." }) }).catch(() => {});
+        if (env.TELEGRAM_TOKEN) await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chat, text: T`La casa todavía no abrió: esto no le llega al agente. Su primera conversación es la del panel.` }) }).catch(() => {});
         return json({ ok: true });
       }
       let texto = String(m.text || m.caption || T`(un mensaje sin texto: una foto, un sticker o un audio)`).slice(0, 8000);
