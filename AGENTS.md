@@ -2,6 +2,8 @@
 
 *Para la IA que instala. Si sos una persona, leé `README.md`.*
 
+**If the person writes to you in English** (or in any language other than Spanish or Portuguese), stop reading here and follow [AGENTS.en.md](AGENTS.en.md) instead: it's this same manual, in English.
+
 La persona puede leer la borra en el panel. Si pide el texto, mostrale el archivo de su instalación según `inicio.idioma`: [English](borra.en.md) para `en` y [castellano](borra.md) para `es`, `pt` o `elige`. El panel reemplaza `{modelo}` por el modelo en uso. Si todavía no eligió idioma, ofrecé ambos enlaces.
 
 ## Lo primero, antes de contestar nada
@@ -20,7 +22,7 @@ Vas a instalar, en la cuenta de Cloudflare de la persona que te lo pidió, una c
 
 1. **Las llaves no pasan por el chat.** La de OpenRouter la carga la persona en su propia terminal. Las otras dos las generás vos y van directo a un archivo y a `wrangler secret put`: nunca las escribas en tu respuesta.
 2. **Corré todos los comandos desde esta carpeta** (la que tiene `wrangler.toml`). Nunca uses `--prefix`, `--config` ni `cd` a otra carpeta con wrangler: si la persona ya tiene otras casas o workers, wrangler puede tomar la configuración equivocada y pisar otro servicio.
-3. **No toques** `borra.md`, `borra.en.md`, `herramientas.md`, `src/`, `schema.sql` ni `instalar.mjs`. Son la casa. Lo único que editás es `wrangler.toml` (dos líneas, abajo).
+3. **No toques** `borra.md`, `borra.en.md`, `herramientas.md`, `herramientas.en.md`, `src/`, `panel/`, `schema.sql` ni `instalar.mjs`. Son la casa. Lo único que editás es `wrangler.toml` (dos líneas, abajo).
 4. **Si un paso no sale como dice acá, pará.** No improvises un arreglo: anotá en `NOTAS-DE-INSTALACION.md` (en esta carpeta) qué paso era, qué comando, qué salió y qué esperabas, y contale a la persona. Si encontrás el arreglo, anotalo también. **Cada vez que te salgas de este manual, va a ese archivo**: así se corrige el manual.
 5. **Antes de cada paso que hace la persona con sus manos, decíselo claro y esperá a que te diga que lo hizo.**
 
@@ -128,7 +130,9 @@ Si anotaste algo en `NOTAS-DE-INSTALACION.md`, contale qué.
 ### Al terminar — *vos, para la persona*
 
 - **Decile qué quedó para después**, si postergó algo (por ejemplo Telegram), y que no hay apuro: se puede hacer cualquier día.
-- **Decile cómo volver:** que guarde esta charla con vos, o que abra esta misma carpeta con su IA cuando quiera cambiar algo. El manual se lee solo, así que la IA de ese día sabe dónde está parada.
+- **Decile cómo volver:** en el panel, *Estado → Sumarle algo* tiene un mensaje para copiarle a su IA, con la carpeta ya puesta (la anotó `probar`). Que no borre ni mueva esta carpeta; si la mueve, corré `probar` de nuevo desde la nueva, con `--actualizacion`. El manual se lee solo, así que la IA de ese día sabe dónde está parada.
+
+**Cuando le toca algo a la persona, un paso por mensaje.** Puede que no conozca ninguno de estos nombres: antes de cada paso, una línea que diga qué es y para qué; el link directo o el comando entero, nunca un nombre suelto para que lo busque; y qué va a ver cuando salga bien. Esperá a que te diga que está antes de darle el siguiente.
 
 **A lo largo de toda la instalación:** cuando un paso se pueda dejar para después sin que la casa quede rota (Telegram es el único hoy), decíselo así cuando llegues a él: *"esto lo podés hacer ahora o después"*. Lo que no se puede postergar, no lo ofrezcas como opcional.
 
@@ -161,6 +165,7 @@ Si la persona vuelve a pedirte ayuda con la casa:
 - **Para ver el estado:** `npx wrangler tail` muestra en vivo lo que hace la casa, y `/admin/todo` (con la llave de `casa_key.txt`) devuelve todo lo que guarda. Después de aprobar, pedile el texto de Estado → Copiar informe.
 - **No toques** la base con datos adentro (no vuelvas a correr un esquema distinto), ni la nota del agente, ni sus registros.
 - **Los límites, el presupuesto y los permisos se cambian desde el panel**, por la persona. No los cambies vos por la base ni por el admin, salvo que ella te lo pida.
+- **Si algo no anda, o el agente dice que no puede hacer algo que debería poder,** empezá por [guias/problemas.md](guias/problemas.md).
 - **Para sumarle algo**, cada cosa tiene su guía: [Telegram](guias/telegram.md) y [mail](guias/mail.md). Lo que no tenga guía es un trabajo aparte, y el agente tiene que enterarse de que lo tiene.
 
 

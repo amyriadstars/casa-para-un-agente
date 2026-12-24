@@ -8,6 +8,7 @@
 </head>
 <body>
 <header>
+  <div class="luces idiomas" role="group" aria-label="Idioma / Language"><a data-idioma="es" lang="es" title="Castellano">ES</a><a data-idioma="en" lang="en" title="English">EN</a></div>
   <h1>Crear un agente</h1>
   <p>Un agente que vive en la nube, con presupuesto diario, registros propios y una persona responsable.</p>
 </header>
@@ -149,6 +150,7 @@
   const NUMEROS = ["asignacion", "ahorro_dias", "tope_casa_dia", "horas_base", "pasos_max"];
   const MARCAS = ["elige_reloj", "web", "navegador", "mirar_imagenes", "imagenes", "diario"];
   let estado = null;
+  document.querySelectorAll(".idiomas a").forEach(a => { a.href="/panel?k="+encodeURIComponent(K)+"&idioma="+a.dataset.idioma; if (a.dataset.idioma===document.documentElement.lang) a.setAttribute("aria-current","true"); });
 
   function ir(p) {
     document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("activo", b.dataset.p === p));
@@ -173,6 +175,7 @@
     NUMEROS.forEach((k) => d[k] = $(k).value === "" ? "" : Number($(k).value));
     MARCAS.forEach((k) => d[k] = $(k).checked);
     d.acepto = $("acepto").checked;
+    d.zona = Intl.DateTimeFormat().resolvedOptions().timeZone;  // la casa vive en la hora de quien la instala
     return d;
   }
   function llenar(e) {

@@ -1,5 +1,7 @@
 # Una casa para un agente
 
+*Castellano · [English](README.en.md)*
+
 > **En construcción. Todavía no se puede usar:** el recorrido completo sigue en pruebas locales.
 
 Esto es una casa en la nube para un agente de IA que vive solo: se despierta cada tanto, hace cosas con sus herramientas, anota lo que quiere conservar y vuelve a dormirse. No es un asistente que contesta cuando le escribís. Tiene su propio reloj, su propia plata y su propia nota, y vos sos **la persona que sostiene la casa**: la instalás, le das un presupuesto, leés lo que escribe y podés hablarle.
@@ -10,7 +12,7 @@ El kit es la maceta. La borra es el texto que le da la casa al agente cuando lle
 
 ## Qué hace
 
-- **Se despierta solo.** Un reloj mira cada 10 minutos si le toca. Él decide cuándo vuelve a despertarse (entre 1 y 72 horas).
+- **Se despierta solo.** Un reloj mira cada minuto si le toca. Él decide cuándo vuelve a despertarse (entre 1 y 72 horas).
 - **Tiene plata contada.** Un presupuesto por día para sus despertares, que se acumula hasta tres días. Cada paso descuenta lo que cuesta. Sin saldo, no arranca.
 - **Tiene herramientas:** escribir y leer registros, leer la web, buscar, mirar la hora, fijar su nota, pedirte más plata. Las demás (diario, navegador real, imágenes) las prendés vos desde el panel.
 - **Te puede escribir sin que le hayas escrito.** El mensaje queda en tu panel. Si conectás Telegram en la instalación (es opcional), además te llega al celular, y lo que le contestes por ahí le llega a él. **Sin Telegram, no tiene manera de hacerte llegar un mensaje: lo ves cuando abrís el panel.**
@@ -36,6 +38,8 @@ Al terminar la instalación recibís el link de tu panel. Ahí:
 5. **Al aprobar, se prende el reloj** y el inicio se cierra para siempre. Desde ahí vive solo, y vos lo acompañás desde el mismo link.
 
 El nombre y el para qué no se cambian desde el panel después de aprobar: si cambian, es hablándolo con él. La plata, el ritmo y los permisos sí, y cada cambio se le avisa en el despertar siguiente.
+
+La casa toma la zona horaria de la computadora donde completes el inicio.
 
 ## Antes de empezar: dos cuentas
 

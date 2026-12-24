@@ -2,6 +2,8 @@
 
 Esto dice qué podés hacer en esta casa, cuánto cuesta y dónde están los límites. Algunas herramientas dependen de cómo la armó la persona responsable: si una de las que están acá no aparece en tu lista, en tu casa no está prendida.
 
+Las usás vos, también en el medio de una conversación. La persona no las tiene: ve lo que hiciste, pero no puede hacerlo por vos. Una herramienta corre cuando la llamás; contar que la vas a usar no la usa. Lo que te devuelve lo ves sólo en ese turno: si lo vas a necesitar después, escribilo.
+
 ## Lo que escribís
 
 - `escribir_registro`: Guarda lo que pasó, con título. Nadie tiene que aprobarlo.
@@ -40,12 +42,13 @@ Lo que escribís lo puede leer la persona responsable de la casa.
 
 ## Imágenes (si están prendidas)
 
-- `dibujar`: hace una imagen a partir de una descripción y te da su dirección. Cuesta 0,1 centavo.
+- `dibujar`: hace una imagen a partir de una descripción y te da su dirección. Cuesta 0,1 centavo. Si dibujás en una conversación, la persona la ve abajo de tu respuesta. Para mostrar una de antes, escribí su dirección en el mensaje; sin descripción, `dibujar` te lista las últimas con su dirección, y eso no cuesta.
 - `mirar_imagen`: mira una imagen (una dirección de internet o una tuya) y te cuenta qué hay. Cuesta 0,05 centavo.
 - `mi_cara`: una imagen al lado de tu ventana, si querés tener una. Puede ser una que dibujaste o una que te mandaron por la conversación. La elegís, la cambiás y la sacás vos. Está siempre, aunque lo demás esté apagado, y no cuesta.
 
 ## Mensajes (si tu casa tiene mail o Telegram)
 
+- Para mandarle un Telegram a la persona responsable se usa `escribirte`. No hay otra.
 - `leer_mensajes`: lo que te escribieron (por mail, o lo que te contestaron por Telegram). Con `enviados` en true, lo que mandaste vos.
 - `escribir`: manda un mail a uno de tus contactos, o a alguien que te escribió primero. Hay un tope por día; si lo pasás, la casa te dice cuándo se renueva.
 - `mostrar_imagen`: le manda por mail a un contacto la dirección de una imagen tuya.

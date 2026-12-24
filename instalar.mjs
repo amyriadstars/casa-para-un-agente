@@ -3,11 +3,13 @@
 //   node instalar.mjs openrouter <nombre>      → lo corre la PERSONA: pide la llave sin mostrarla, la prueba y la carga
 //   node instalar.mjs telegram-llave <nombre>  → lo mismo con la llave del bot de Telegram
 //   node instalar.mjs probar <nombre-de-la-casa> <dirección> → los chequeos del paso 6
+//   node instalar.mjs revisar <nombre> <dirección>  → qué tiene y qué usó el agente, sin lo que escribió (guias/problemas.md)
 //   node instalar.mjs mail <nombre> <dirección> <casilla del agente> <mail de la persona>  → guias/mail.md
 import { randomBytes } from "node:crypto";
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 
 import readline from "node:readline";
@@ -17,12 +19,12 @@ function pedirOculto(pregunta) {
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: true });
   let mostrarPregunta = true;
   rl._writeToOutput = (s) => { if (mostrarPregunta) { rl.output.write(s); mostrarPregunta = false; } };
-  return new Promise((res) => rl.question(pregunta, (r) => { rl.close(); process.stdout.write("\n"); res(String(r).trim()); }));
+  return new Promise((res) => rl.question(decir(pregunta), (r) => { rl.close(); process.stdout.write("\n"); res(String(r).trim()); }));
 }
 
 function esperarEnter(texto) {
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-  return new Promise((res) => rl.question(texto, () => { rl.close(); res(); }));
+  return new Promise((res) => rl.question(decir(texto), () => { rl.close(); res(); }));
 }
 
 // Lee la llave del portapapeles: la persona la copia y no tiene que pegar nada en ningún lado.
@@ -38,6 +40,14 @@ function delPortapapeles() {
   return "";
 }
 
+// Con --en habla en inglés: cada renglón que sale por pantalla pasa por la lista de instalar.en.mjs.
+const INGLES = process.argv.includes("--en");
+if (INGLES) process.argv = process.argv.filter((x) => x !== "--en");
+const decir = INGLES ? (await import("./instalar.en.mjs")).default : (t) => t;
+const alPantalla = console.log.bind(console);
+console.log = (...t) => alPantalla(...t.map((x) => typeof x === "string" ? decir(x) : x));
+const pedido = globalThis.fetch;
+globalThis.fetch = (u, o = {}) => pedido(u, /^https:\/\/(api\.telegram\.org|openrouter\.ai)/.test(u) ? o : { ...o, headers: { ...o.headers, "x-idioma": INGLES ? "en" : "es" } });
 const [cmd, nombre, direccion] = process.argv.slice(2);
 if (!nombre) { console.log("Uso: node instalar.mjs llaves <nombre>  |  node instalar.mjs probar <nombre> <dirección>"); process.exit(1); }
 const carpeta = join(homedir(), ".casas", nombre);
@@ -62,7 +72,7 @@ if (cmd === "llaves") {
   if (process.stdin.isTTY) {
     const donde = esOR ? "la página de llaves de OpenRouter" : "el chat con BotFather";
     for (let intento = 1; intento <= 3 && !llave; intento++) {
-      await esperarEnter(`\nAhora andá a ${donde}, copiá ${que} con el botón de copiar, y volvé acá a apretar Enter. `);
+      await esperarEnter(`\nAhora andá a ${donde}, copiá ${que} (${esOR ? "con el botón de copiar" : "tocándola se copia sola"}), y volvé acá a apretar Enter. `);
       const leido = delPortapapeles();
       if (!leido) { console.log("No encontré nada copiado."); continue; }
       if (/instalar\.mjs|\s/.test(leido)) { console.log(`Lo que tenés copiado no es ${que}${/instalar\.mjs/.test(leido) ? " (todavía es el comando)" : " (tiene espacios o varias líneas)"}. Copiá sólo la llave.`); continue; }
@@ -99,6 +109,8 @@ if (cmd === "llaves") {
   const chequeo = (ok, texto) => { console.log(`${ok ? "OK " : "MAL"}  ${texto}`); if (!ok) bien = false; };
   const r1 = await fetch(base + "/").then((r) => r.text()).catch((e) => "error: " + e.message);
   chequeo(r1.startsWith("Acá vive alguien"), "la casa contesta");
+  // Si del otro lado no hay una casa, la llave no sale de acá.
+  if (!bien) { console.log("\nEn esa dirección no contesta una casa: no se mandó la llave. Revisá que sea la que mostró el deploy (https://...workers.dev)."); process.exit(1); }
   const r2 = await fetch(base + "/admin/todo");
   chequeo(r2.status === 403, "el admin sin llave dice que no");
   const r3 = await fetch(base + "/admin/todo", { headers: { authorization: "Bearer " + llave } });
@@ -113,8 +125,29 @@ if (cmd === "llaves") {
   if (actualizacion) chequeo(["diario","nombres","propositos","llegada","cambios","caras"].every(k => Array.isArray(t?.[k])), "esquema actualizado");
   const r4 = await fetch(base + "/admin/openrouter", { headers: { authorization: "Bearer " + llave } }).then((x) => x.json()).catch(() => ({}));
   chequeo(!!r4.ok, r4.ok ? `la llave de OpenRouter anda${r4.etiqueta && !/^sk-/.test(r4.etiqueta) ? ` ("${r4.etiqueta}")` : ""}, límite: ${r4.limite == null ? "SIN LÍMITE (que la persona le ponga uno)" : r4.limite + " dólares"}` : `la llave de OpenRouter: ${r4.error || "no se pudo mirar"}`);
+  // La casa se acuerda de esta carpeta: el panel la pone en el mensaje para sumarle algo otro día (Estado → Sumarle algo).
+  if (bien) {
+    const donde = dirname(fileURLToPath(import.meta.url));
+    const r5 = await fetch(base + "/admin/config", { method: "POST", headers: { authorization: "Bearer " + llave, "content-type": "application/json" }, body: JSON.stringify({ instalada_en: donde }) }).catch(() => ({}));
+    console.log(r5.ok ? `\nLa casa anotó su carpeta: ${donde}` : "\nAVISO: la casa no pudo anotar su carpeta. Decísela a la persona, para cuando quiera sumarle algo: " + donde);
+  }
   console.log(bien ? "\nTodo bien." : "\nAlgo salió mal. Pará y anotalo en NOTAS-DE-INSTALACION.md.");
   process.exit(bien ? 0 : 1);
+} else if (cmd === "revisar") {
+  if (!direccion) { console.log("Falta la dirección (https://...workers.dev)."); process.exit(1); }
+  const base = direccion.replace(/\/$/, "");
+  const hola = await fetch(base + "/").then((r) => r.text()).catch(() => "");
+  if (!hola.startsWith("Acá vive alguien")) { console.log("MAL  En esa dirección no contesta una casa: no se mandó la llave."); process.exit(1); }
+  const llave = readFileSync(join(carpeta, "casa_key.txt"), "utf8").trim();
+  const r = await fetch(base + "/admin/revisar", { headers: { authorization: "Bearer " + llave } });
+  const j = await r.json().catch(() => null);
+  if (!r.ok || !j?.activas) { console.log("MAL  La casa no contestó la revisión" + (r.status === 404 || r.ok ? ": puede ser una versión de antes. Ver \"Cómo actualizar la casa\" en AGENTS.md." : ` (${r.status}).`)); process.exit(1); }
+  console.log(`Casa ${j.estado} · reloj ${j.reloj} · próximo despertar: ${j.proximo ? new Date(j.proximo).toLocaleString(INGLES ? "en-US" : "es") : j.proximo === null ? "ninguno" : "sin definir"}`);
+  console.log(`Saldo del agente: ${(j.saldo * 100).toFixed(2)} centavos · la casa ${j.casa_en_tope ? "YA LLEGÓ a su tope de hoy" : "no llegó a su tope de hoy"} · modelo: ${j.modelo}`);
+  console.log(`Telegram: ${j.telegram ? "conectado" : "sin conectar"} · mail: ${j.mail ? "conectado" : "sin conectar"}`);
+  console.log(`\nHerramientas que TIENE: ${j.activas.join(", ")}\n\nQue NO tiene ahora: ${j.apagadas.join(", ") || "ninguna"}`);
+  console.log("\nÚltimos turnos, del más nuevo al más viejo (qué herramientas usó de verdad):");
+  for (const t of j.turnos) console.log(`  ${t.cuando} · ${t.motivo} · ${t.herramientas.join(", ") || decir("ninguna herramienta")}${t.problema ? ` · PROBLEMA: ${t.problema}` : ""}`);
 } else if (cmd === "telegram-estado") {
   if (!direccion) { console.log("Falta la dirección (https://...workers.dev)."); process.exit(1); }
   const llave = readFileSync(join(carpeta, "casa_key.txt"), "utf8").trim();
@@ -163,6 +196,6 @@ if (cmd === "llaves") {
   else if (j.andando) console.log(`OK   El mail anda, ida y vuelta: ${j.direccion}. El agente se entera en su próximo despertar.`);
   else { console.log("MAL  No hay mail andando ni una prueba en curso. Corré el comando mail."); process.exit(1); }
 } else {
-  console.log("No conozco ese comando. Usá llaves, probar, telegram, sacar-telegram, mail, mail-estado o sacar-mail.");
+  console.log("No conozco ese comando. Usá llaves, probar, revisar, telegram, sacar-telegram, mail, mail-estado o sacar-mail.");
   process.exit(1);
 }

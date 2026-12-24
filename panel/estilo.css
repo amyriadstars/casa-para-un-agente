@@ -216,7 +216,38 @@ input[type=text], input[type=number], select, textarea { background:var(--blanco
   .casa > nav { gap:0; justify-content:space-between; padding-inline:16px; } .casa > nav button { font-size:14px; }
 }
 /* Con muy poca altura (el celular acostado) vuelve a deslizarse la página entera. */
-@media (max-height:460px) {
+@media (max-height:460px) and (min-width:541px) {
   .casa { height:auto; min-height:100dvh; overflow:visible; }
   .casa .chat { flex:none; max-height:70vh; }
 }
+
+/* En el celular la charla ocupa la pantalla: un encabezado de un renglón, sin caja alrededor, y el cuadro chico
+   hasta que se toca. Las luces y el saldo quedan en las otras solapas. */
+@media (max-width:540px) {
+  .casa:has(#charla.activo) :is(.luces,#situacion) { display:none; }
+  .casa:has(#charla.activo) header { padding-top:8px; column-gap:10px; }
+  .casa:has(#charla.activo) header h1 { font-size:19px; }
+  .casa:has(#charla.activo) header #ventanaEstado { margin-top:0; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .casa:has(#charla.activo) #cara { width:40px; height:40px; }
+  .casa:has(#charla.activo) .ventana { width:38px; height:39px; }
+  .quien-vive { min-width:0; }
+  .casa:has(#charla.activo) main { padding:6px 0 0; }
+  .casa #charla.activo { margin:0; padding:0; }
+  .casa #charla .caja { padding:0 10px 6px; border:0; border-radius:0; background:none; box-shadow:none; }
+  .msg { padding:10px 13px; max-width:92%; }
+  .casa .carta { gap:6px; margin-top:6px; padding-top:8px; }
+  .casa .carta .clip { top:8px; }
+  .carta textarea { height:auto; min-height:44px; field-sizing:content; resize:none; }
+  .carta:focus-within textarea { min-height:66px; }
+  .carta .cuando { font-size:12px; line-height:1.35; }
+  .carta:not(:focus-within):has(#mensaje:placeholder-shown):has(#adjunta[hidden]) :is(.cartita,#principal,.cuando) { display:none; }
+  .carta:not(:focus-within):has(#mensaje:placeholder-shown):has(#adjunta[hidden]) .botones { height:0; margin-top:-6px; }
+  .casa:has(#mensaje:focus) > :is(header,nav) { display:none; }
+  .casa > nav button { padding:7px 0; }
+}
+
+/* El idioma del panel, al lado de las luces. */
+.idiomas a { display:grid; place-items:center; min-width:36px; height:36px; border-radius:99px; color:var(--suave); font-size:13px; font-weight:600; text-decoration:none; }
+.idiomas a[aria-current] { background:var(--acento); color:var(--sobre); }
+body:not(.casa) .idiomas { width:max-content; margin:0 0 12px auto; }
+@media (max-width:540px) { .idiomas a { min-width:26px; height:26px; font-size:11px; } }

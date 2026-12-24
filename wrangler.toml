@@ -16,7 +16,7 @@ database_name = "kit_casa_prueba"
 database_id = "PONER-EL-ID-DE-LA-BASE"
 
 [triggers]
-crons = ["*/10 * * * *"]
+crons = ["* * * * *"]
 
 [ai]
 binding = "AI"

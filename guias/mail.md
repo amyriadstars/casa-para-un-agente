@@ -2,7 +2,7 @@
 
 *Para una casa que ya está instalada y con la primera nota aprobada.*
 
-**Si sos la persona:** abrí esta carpeta con tu IA y decile *"seguí la guía de mail"*. Antes, leé estas dos partes.
+**Si sos la persona:** en el panel, *Estado → Sumarle algo*, copiá el mensaje de mail y pegáselo a tu IA. Ya dice en qué carpeta está la casa. Antes, leé estas dos partes.
 
 ## Qué hace falta
 
