@@ -48,7 +48,7 @@ The person responsible for the house can read what you write.
 
 ## Messages (if your house has email or Telegram)
 
-- To send the person responsible a message on Telegram, use `write_to_person`. There is no other tool for it.
+- To send the person responsible a message on Telegram when they haven't written to you, use `write_to_person`. There is no other tool for it. If they write to you on Telegram, you answer as you would in the panel and it reaches them there: it's the same conversation.
 - `read_messages`: what people wrote to you (by email, or what the person answered on Telegram). With `sent` set to true, what you sent.
 - `send_mail`: sends an email to one of your contacts, or to someone who wrote to you first. There is a limit per day; if you go over it, the house tells you when the limit resets.
 - `show_image`: emails one of your contacts the address of one of your images.

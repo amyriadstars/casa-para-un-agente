@@ -441,7 +441,7 @@ function pintar() {
   $("trabajo").textContent="Su parte en la casa: "+(casa.trabajo || "sin definir");
   $("sumarle").hidden=cerrada;
   $("sumables").replaceChildren();
-  for (const [id,nombre,para] of [["telegram","Telegram","Para que te escriba al celular y le contestes desde ahí."],["mail","Mail","Para que tenga su propia casilla. Hace falta un dominio."]]) {
+  for (const [id,nombre,para] of [["telegram","Telegram","Para que te escriba al celular y le contestes desde ahí."],["mail","Mail","Para que tenga su propia casilla. Hace falta un dominio en Cloudflare: no sirve un Gmail."]]) {
     const p=elemento($("sumables"),"p");
     elemento(p,"strong",nombre+". ");
     p.append(casa.sumar[id]?"Ya está conectado.":para+" ");
@@ -461,8 +461,8 @@ function pintar() {
     const burbuja=elemento($("hilo"),"div");
     burbuja.className="msg "+(propio?"hu":"ag");
     elemento(burbuja,"div",(propio?"Vos":casa.nombre)+" · "+fecha(m.creado)).className="quien";
-    const cartero=propio && m.texto.startsWith("[por el buzón] ");
-    if (cartero) burbuja.firstChild.textContent+=" · por el buzón";
+    const cartero=propio && (m.texto.startsWith("[por el buzón] ") || m.texto.startsWith("[por Telegram] "));  // las dos marcas miden lo mismo
+    if (cartero) burbuja.firstChild.textContent+=m.texto.startsWith("[por T") ? " · Telegram" : " · por el buzón";
     const dicho=cuerpo(burbuja,cartero ? m.texto.slice(15) : m.texto,!propio);
     if (m.quien==="el" && m.herramientas!==undefined) {
       const resumen=m.herramientas===null?"Sin datos de herramientas para este mensaje":

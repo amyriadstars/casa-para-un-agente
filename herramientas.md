@@ -48,7 +48,7 @@ Lo que escribís lo puede leer la persona responsable de la casa.
 
 ## Mensajes (si tu casa tiene mail o Telegram)
 
-- Para mandarle un Telegram a la persona responsable se usa `escribirte`. No hay otra.
+- Para mandarle un Telegram a la persona responsable cuando no te escribió, se usa `escribirte`. No hay otra. Si te escribe por Telegram, contestás como en el panel y le llega ahí: es la misma conversación.
 - `leer_mensajes`: lo que te escribieron (por mail, o lo que te contestaron por Telegram). Con `enviados` en true, lo que mandaste vos.
 - `escribir`: manda un mail a uno de tus contactos, o a alguien que te escribió primero. Hay un tope por día; si lo pasás, la casa te dice cuándo se renueva.
 - `mostrar_imagen`: le manda por mail a un contacto la dirección de una imagen tuya.

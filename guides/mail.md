@@ -4,10 +4,16 @@
 
 **If you are the person:** in the panel, *Status → Add something*, copy the email message and paste it into your AI chat. It already says which folder the house is in. Before that, read these two parts.
 
+## First of all: it only works with Cloudflare's email
+
+- **You can't connect an address that already exists:** not Gmail, not Outlook, not your work address, not one on your own domain at another server. The agent doesn't get into an inbox of yours. It gets a new one, of its own.
+- **You need a domain that is on Cloudflare and has no email anywhere else.**
+- **If you don't have that, it's fine:** the house works without it, and with [Telegram](telegram.md) you can already write to each other.
+
 ## What you need
 
 - **A domain of yours** (for example, `mydomain.com`) that uses Cloudflare's DNS, in the same account as the house. The kit can't give you one: domains are bought and renewed every year.
-- **That domain can't be receiving email elsewhere.** ⚠️ If you already use addresses on that domain (Google Workspace, Outlook, your hosting), **don't use it for this**: it would mean changing where all your email comes in. Use another domain.
+- **That domain can't be receiving email elsewhere.** ⚠️ If you already use addresses on that domain (Google Workspace, Outlook, your hosting), **don't use it for this**: it would mean changing where all your email comes in. Use another domain. *(Cloudflare also lets you use a subdomain, such as `agent.mydomain.com`, without touching the main one. That's according to its documentation; we haven't tested it with this kit yet.)*
 
 ## What it costs and what it can do
 

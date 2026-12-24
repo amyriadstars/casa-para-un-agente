@@ -4,7 +4,7 @@
 
 **Si sos la persona:** en el panel, *Estado → Sumarle algo*, copiá el mensaje de Telegram y pegáselo a tu IA. Ya dice en qué carpeta está la casa. Lo que sigue es para ella.
 
-**Qué cambia:** lo que el agente te escriba con `escribirte` te llega al celular, además de quedar en el panel. Lo que le contestes por ahí le llega y lo despierta.
+**Qué cambia:** lo que el agente te escriba con `escribirte` te llega al celular, además de quedar en el panel. Y vos le podés escribir ahí cuando quieras: te contesta en el mismo chat, y todo queda también en la conversación del panel.
 
 **Antes de empezar:** corré los comandos desde la carpeta de la casa instalada, la que tiene su `wrangler.toml`. `<el nombre>` es el `name` de ese archivo, y `<la dirección>` es la de la casa (`https://….workers.dev`).
 
@@ -52,7 +52,7 @@ La primera vez da `FALTA UN PASO` con un código (`casa-` y ocho letras y númer
 
 **5. Mandar el código** — *la persona*. Dale el link a su bot, `https://t.me/<el usuario del bot, sin la arroba>`. Que toque *Iniciar* y mande el código, solo, sin nada más. El bot todavía no contesta: es normal.
 
-**6. Terminar** — *vos*: el mismo comando del paso 4 otra vez. Tiene que dar `OK`, y a la persona le llega un saludo del bot. Preguntale si lo vio, y contale qué cambió: desde ahora el agente le puede escribir ahí, y lo que ella le conteste lo despierta. **No es un chat al instante:** puede tardar un par de minutos en contestar.
+**6. Terminar** — *vos*: el mismo comando del paso 4 otra vez. Tiene que dar `OK`, y a la persona le llega un saludo del bot. Preguntale si lo vio, y contale qué cambió: desde ahora se pueden escribir ahí, y es la misma conversación que la del panel. Que pruebe: mandarle un *hola* y ver que contesta, casi siempre en menos de un minuto.
 
 ### Si algo no sale
 

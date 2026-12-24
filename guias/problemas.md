@@ -59,7 +59,7 @@ A veces busca un nombre que no existe. Las que más se confunden:
 
 **Un turno "no terminó".** Se cortó en el medio, a veces porque se cerró la página. Si la conversación quedó sin respuesta, que la persona mande el mensaje de nuevo.
 
-**Le escribieron por Telegram y no contesta.** No es al instante: la casa lo ve al minuto, y pensar y contestar lleva un rato más. Si pasaron cinco minutos, mirá en `revisar` el último turno con motivo *mensaje*. Si no está, la casa no lo recibió: `telegram-estado`. Si está y no usó `escribirte`, lo leyó y no contestó por ahí, que también puede ser una decisión. *"Leí que te despertó mi Telegram. Si me querías contestar, es con `escribirte`."*
+**Le escribieron por Telegram y no contesta.** Casi siempre contesta en menos de un minuto, y mientras piensa se ve *escribiendo…*. Si estaba en medio de otra cosa, contesta al terminar. Si pasaron cinco minutos, mirá `revisar`: si no hay un turno de *charla* de esa hora, la casa no lo recibió, y ahí va `telegram-estado`. Si el turno está y tiene un problema, es el modelo o el saldo.
 
 **No llega nada por Telegram.** `node instalar.mjs telegram-estado <el nombre> <la dirección>`. Si eso anda, el que no lo usó es el agente: *"Escribime por Telegram con `escribirte`."*
 

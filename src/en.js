@@ -167,7 +167,6 @@ export default {
   "Tus últimos registros:\n{0}\n\n": "Your latest records:\n{0}\n\n",
   "Saldo: {0} centavos de dólar (asignación: {1} por día). Modelo: {2}.": "Balance: {0} US cents (allowance: {1} a day). Model: {2}.",
   "{0}\n\n---\n\n# Archivo de herramientas\n\n{1}": "{0}\n\n---\n\n# Tools file\n\n{1}",
-  "Le escribís por Telegram a la persona responsable: le llega al celular, y también queda en la conversación del panel. Es la única herramienta para mandar Telegram en esta casa. Hasta 10 por día (día calendario). Si te contesta por ahí, te despierta.": "You write to the person responsible on Telegram: it reaches their phone, and it also stays in the panel conversation. This is the only tool in the house that sends Telegram messages. Up to 10 a day (calendar day). If they answer there, it wakes you.",
   "[La casa] Tu mensaje termina en dos puntos y no llamaste a ninguna herramienta. Si ibas a hacer algo, hacelo ahora. Si no, cerralo como quieras. Lo que escribas sale a continuación de lo anterior.": "[The house] Your message ends with a colon and you didn't call any tool. If you were about to do something, do it now. If not, close it however you like. What you write goes right after what you said before.",
   "Aceptá o rechazá la propuesta pendiente de cambio de modelo.": "Accept or decline the pending proposal to change the model.",
   "Herramienta desactivada.": "That tool is turned off.",
@@ -287,7 +286,6 @@ export default {
   ". Quedó desconectado: volvé a correrlo.": ". It's disconnected: run it again.",
   "Todavía no le llegó al bot el código {0}. Que la persona se lo mande, solo, y se vuelve a correr esto.": "The bot hasn't received the code {0} yet. Have the person send it, on its own, and run this again.",
   "No se pudo armar el webhook: ": "The webhook couldn't be set up: ",
-  "La casa ahora tiene Telegram. Lo que escribas con escribirte le llega al celular a la persona responsable, y si te contesta por ahí, te despierta.": "The house now has Telegram. What you write with write_to_person reaches the person responsible on their phone, and if they answer there, it wakes you.",
   "Listo: por acá te va a avisar la casa cuando el agente te escriba, y lo que contestes acá le llega a él.": "All set: the house will let you know here when the agent writes to you, and what you answer here reaches them.",
   "La casa no tiene el secreto OPENROUTER_KEY.": "The house doesn't have the OPENROUTER_KEY secret.",
   "OpenRouter no reconoce la llave de la casa ({0}).": "OpenRouter doesn't recognise the house's key ({0}).",
@@ -348,5 +346,9 @@ export default {
   "confirmado": "confirmed",
   "si": "yes",
   "no": "no",
-  "afuera": "to outsiders"
+  "afuera": "to outsiders",
+  "Le escribís por Telegram a la persona responsable: le llega al celular, y también queda en la conversación del panel. Es la única herramienta para mandar Telegram en esta casa. Hasta 10 por día (día calendario). Es para escribirle vos primero: cuando te escribe por Telegram, tu respuesta le llega sola.": "You write to the person responsible on Telegram: it reaches their phone, and it also stays in the panel conversation. It's the only tool for sending Telegram in this house. Up to 10 a day (calendar day). It's for when you write first: when they write to you on Telegram, your reply reaches them on its own.",
+  "La casa ahora tiene Telegram. Lo que escribas con escribirte le llega al celular a la persona responsable. Lo que te escriba por ahí es parte de la conversación, y tu respuesta le llega sola.": "The house now has Telegram. What you write with write_to_person reaches the person responsible on their phone. What they write to you there is part of the conversation, and your reply reaches them on its own.",
+  " La persona te escribe por Telegram: lo que contestes le llega ahí, sin usar escribirte.": " The person is writing to you on Telegram: what you answer reaches them there, without using write_to_person.",
+  "[la casa] Falló el modelo y no pudo contestar. Mandáselo de nuevo.": "[the house] The model failed and there was no answer. Please send it again."
 };

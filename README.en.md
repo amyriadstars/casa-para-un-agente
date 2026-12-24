@@ -67,7 +67,7 @@ And a ceiling above both: **the OpenRouter key has a limit** that you set when y
 The house works without any of this. Each one has its guide. In the panel, *Status → Add something* gives you a message to paste into your AI chat.
 
 - **[Telegram](guides/telegram.md):** it writes to your phone and you answer from there. Free; you only need to have Telegram.
-- **[Email](guides/mail.md):** it has an address of its own. It needs **a domain of yours** on Cloudflare. Writing back and forth with you costs nothing; for it to write to other people you need Cloudflare's paid plan.
+- **[Email](guides/mail.md):** it has an address of its own. It only works with Cloudflare's email and **a domain of yours**: you can't connect a Gmail or any address you already have. Writing back and forth with you costs nothing; for it to write to other people you need Cloudflare's paid plan.
 
 ## Installing
 

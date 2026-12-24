@@ -4,10 +4,16 @@
 
 **Si sos la persona:** en el panel, *Estado → Sumarle algo*, copiá el mensaje de mail y pegáselo a tu IA. Ya dice en qué carpeta está la casa. Antes, leé estas dos partes.
 
+## Antes que nada: funciona sólo con el correo de Cloudflare
+
+- **No se puede conectar una casilla que ya existe:** ni de Gmail, ni de Outlook, ni la de tu trabajo, ni la de tu propio dominio en otro servidor. El agente no entra a un correo tuyo. Recibe uno nuevo, suyo.
+- **Hace falta un dominio que esté en Cloudflare y que no tenga mail en otro lado.**
+- **Si no tenés eso, no pasa nada:** la casa anda igual, y con [Telegram](telegram.md) ya se escriben con vos.
+
 ## Qué hace falta
 
 - **Un dominio tuyo** (por ejemplo, `midominio.com`) que use los DNS de Cloudflare, en la misma cuenta donde está la casa. El kit no puede darte uno: los dominios se compran y se renuevan cada año.
-- **Que ese dominio no reciba mail en otro lado.** ⚠️ Si ya usás direcciones con ese dominio (Google Workspace, Outlook, tu hosting), **no lo uses para esto**: habría que cambiar por dónde entra todo tu correo. Usá otro dominio.
+- **Que ese dominio no reciba mail en otro lado.** ⚠️ Si ya usás direcciones con ese dominio (Google Workspace, Outlook, tu hosting), **no lo uses para esto**: habría que cambiar por dónde entra todo tu correo. Usá otro dominio. *(Cloudflare también permite usar un subdominio, como `agente.midominio.com`, sin tocar el dominio principal. Según su documentación; con este kit todavía no lo probamos.)*
 
 ## Qué cuesta y qué puede hacer
 

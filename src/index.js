@@ -936,7 +936,7 @@ async function herramientasActivas(env, db) {
   let activas = HERR.filter(h => !fuera.has(h.function.name));
   // Con Telegram conectado, la herramienta lo dice de entrada: la novedad se lee una vez y después se pierde (24 dic 2026).
   if (await telegramListo(env, db)) activas = activas.map(h => h.function.name !== "escribirte" ? h : { ...h, function: { ...h.function,
-    description: T`Le escribís por Telegram a la persona responsable: le llega al celular, y también queda en la conversación del panel. Es la única herramienta para mandar Telegram en esta casa. Hasta 10 por día (día calendario). Si te contesta por ahí, te despierta.` } });
+    description: T`Le escribís por Telegram a la persona responsable: le llega al celular, y también queda en la conversación del panel. Es la única herramienta para mandar Telegram en esta casa. Hasta 10 por día (día calendario). Es para escribirle vos primero: cuando te escribe por Telegram, tu respuesta le llega sola.` } });
   return activas.map(paraElAgente);
 }
 
@@ -1064,7 +1064,53 @@ async function fotosDelBuzon(db, cartas) {
   return partes;
 }
 
-async function charlar(env, texto, imagen, turno) {
+// Telegram es la misma conversación que el panel (24 dic 2026): la persona escribe, él contesta ahí, y todo queda en un hilo.
+// Lo que entra se guarda primero. Si hay otro turno en curso, o se corta, el latido lo contesta en el minuto siguiente.
+const tgApi = (env) => (env.MODELO_FALSO === "1" && env.TELEGRAM_API) || "https://api.telegram.org";
+const tgPedir = (env, que, cuerpo) => fetch(`${tgApi(env)}/bot${env.TELEGRAM_TOKEN}/${que}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(cuerpo || {}) }).then((r) => r.json()).catch((e) => ({ ok: false, description: e.message }));
+const TG_SIN_CONTESTAR = "SELECT id, creado, texto FROM mensajes WHERE direccion = 'entra' AND asunto = 'Telegram' AND leido = 0 ORDER BY id";
+const DIBUJO = /\s*\[[^[\]]*\/imagen\/([a-z0-9]+)[^[\]]*\]/g;
+async function mandarPorTelegram(env, texto) {
+  const db = env.DB, chat_id = await conf(db, "telegram_chat"), base = await urlCasa(db);
+  const fotos = [...texto.matchAll(DIBUJO)].map((m) => m[1]);
+  let resto = texto.replace(DIBUJO, "").replace(/\*\*(?=\S)(.+?)\*\*/g, "$1").trim(), bien = true;
+  while (resto) {  // Telegram acepta hasta 4096 por mensaje: se corta en un renglón
+    let hasta = resto.length <= 4000 ? resto.length : resto.lastIndexOf("\n", 4000);
+    if (hasta < 1000 && resto.length > 4000) hasta = 4000;
+    bien = !!(await tgPedir(env, "sendMessage", { chat_id, text: resto.slice(0, hasta) })).ok && bien;
+    resto = resto.slice(hasta).trim();
+  }
+  for (const id of fotos) bien = !!(await tgPedir(env, "sendPhoto", { chat_id, photo: `${base}/imagen/${id}` })).ok && bien;
+  return bien;
+}
+async function contestarTelegram(env) {
+  const db = env.DB, nuevos = (await db.prepare(TG_SIN_CONTESTAR).all()).results;
+  if (!nuevos.length) return;
+  const chat_id = await conf(db, "telegram_chat");
+  const escribiendo = () => tgPedir(env, "sendChatAction", { chat_id, action: "typing" });
+  await escribiendo();
+  const cada = setInterval(escribiendo, 4500);
+  let respuesta;
+  try { respuesta = await charlar(env, "[por Telegram] " + nuevos.map((x) => x.texto).join("\n\n"), null, "tg-" + nuevos.at(-1).id, nuevos); }
+  finally { clearInterval(cada); }
+  // Contestado: no vuelve a entrar, tampoco si falló el modelo. En ese caso se lo dice, en vez de insistir gastando.
+  await db.prepare(`UPDATE mensajes SET leido = 1 WHERE id IN (${nuevos.map(() => "?").join(",")})`).bind(...nuevos.map((x) => x.id)).run();
+  await mandarPorTelegram(env, respuesta ?? T`[la casa] Falló el modelo y no pudo contestar. Mandáselo de nuevo.`);
+}
+// Una foto que llega por Telegram, si no es muy pesada.
+async function fotoDeTelegram(env, m) {
+  const f = [...(m.photo || [])].filter((x) => !x.file_size || x.file_size < 1_300_000).at(-1);
+  if (!f) return null;
+  const a = await tgPedir(env, "getFile", { file_id: f.file_id });
+  if (!a.ok) return null;
+  const r = await fetch(`${tgApi(env)}/file/bot${env.TELEGRAM_TOKEN}/${a.result.file_path}`).catch(() => null);
+  if (!r || !r.ok) return null;
+  const u8 = new Uint8Array(await r.arrayBuffer()); let bin = "";
+  for (let k = 0; k < u8.length; k += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(k, k + 0x8000));
+  return guardarFoto(env.DB, "data:image/jpeg;base64," + btoa(bin));
+}
+
+async function charlar(env, texto, imagen, turno, telegram) {
   const db = env.DB;
   // Los modelos del menú ven imágenes: va directo, sin descripción intermedia, y queda guardada para volver a mirarla.
   const foto = imagen ? await guardarFoto(db, imagen) : null;
@@ -1092,10 +1138,10 @@ async function charlar(env, texto, imagen, turno) {
   const nota = await conf(db, "nota_fija");
   const mensajes = [{
     role: "system",
-    content: (await sistema(db)) + (novedades ? T`\n\nNovedades de la casa: ` + novedades : "") + (nota ? `\n\n---\n\n# Tu nota fija\n\n${nota}` : "") + T`\n\n---\n\n# Ahora\n\nEstás en una conversación con la persona responsable, en vivo. La conversación queda abierta después de cada respuesta: la persona puede contestarte en un minuto o en un rato. Es ${fechaLarga()} (hora de ${zonaNombre()}). Cada mensaje lleva su hora: así ves cuánto tiempo pasó entre uno y otro. ${pagaCasa ? T`Esta charla la paga la casa.` : T`Esta charla usa tu saldo.`} Lo que quieras recordar después de la charla, anotalo en tus registros.`,
+    content: (await sistema(db)) + (novedades ? T`\n\nNovedades de la casa: ` + novedades : "") + (nota ? `\n\n---\n\n# Tu nota fija\n\n${nota}` : "") + T`\n\n---\n\n# Ahora\n\nEstás en una conversación con la persona responsable, en vivo. La conversación queda abierta después de cada respuesta: la persona puede contestarte en un minuto o en un rato. Es ${fechaLarga()} (hora de ${zonaNombre()}). Cada mensaje lleva su hora: así ves cuánto tiempo pasó entre uno y otro. ${pagaCasa ? T`Esta charla la paga la casa.` : T`Esta charla usa tu saldo.`} Lo que quieras recordar después de la charla, anotalo en tus registros.` + (telegram ? T` La persona te escribe por Telegram: lo que contestes le llega ahí, sin usar escribirte.` : ""),
   }];
-  for (const m of hist) mensajes.push({ role: m.quien === "responsable" ? "user" : "assistant", content: `[${local(m.creado)}] ${enIngles() ? m.texto.replace(/^\[por el buzón\]/, "[through the mailbox]") : m.texto}` });
-  const deAntes = await fotosDelBuzon(db, cartas);
+  for (const m of hist) mensajes.push({ role: m.quien === "responsable" ? "user" : "assistant", content: `[${local(m.creado)}] ${enIngles() ? m.texto.replace(/^\[por el buzón\]/, "[through the mailbox]").replace(/^\[por Telegram\]/, "[on Telegram]") : m.texto}` });
+  const deAntes = await fotosDelBuzon(db, [...cartas, ...(telegram || [])]);
   if (foto || deAntes.length) {
     const ultimo = mensajes[mensajes.length - 1];
     ultimo.content = [...deAntes, { type: "text", text: ultimo.content }, ...(foto ? [{ type: "image_url", image_url: { url: imagen } }] : [])];
@@ -1810,10 +1856,12 @@ const CASA = {
     const proximo = await conf(env.DB, "proximo");
     const hayMensaje = await conf(env.DB, "despertar_por_mensaje") === "1";
     const toca = await conf(env.DB, "sin_reloj") !== "1" && (!proximo || new Date(proximo) <= new Date());
-    if (hayMensaje || toca) ctx.waitUntil(exclusivo(env.DB, () => latido(env)));
+    const telegram = await conf(env.DB, "telegram_chat") && await conf(env.DB, "inicio_cerrado") === "1" && !["cerrada","cerrando"].includes(await conf(env.DB, "estado_casa")) && await env.DB.prepare(TG_SIN_CONTESTAR + " LIMIT 1").first();
+    if (telegram) ctx.waitUntil(exclusivo(env.DB, () => contestarTelegram(env)));
+    else if (hayMensaje || toca) ctx.waitUntil(exclusivo(env.DB, () => latido(env)));
   },
 
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (env.MODELO_FALSO === "1" && !["localhost","127.0.0.1","[::1]"].includes(url.hostname))
       return json({error:"Sólo en local."},403);
@@ -1824,7 +1872,7 @@ const CASA = {
       const secreto = await conf(env.DB, "telegram_secret");  // uno solo: el que la casa guardó al conectar
       if (!secreto || req.headers.get("x-telegram-bot-api-secret-token") !== secreto) return new Response("No.\n", { status: 403 });
       const u = await req.json().catch(() => ({}));
-      const m = u.message || u.edited_message;
+      const m = u.message;  // lo que se corrige después de mandado no se contesta otra vez
       const chat = await conf(env.DB, "telegram_chat");
       if (!m || !chat || String(m.chat && m.chat.id) !== String(chat)) return json({ ok: true });
       // Antes de aprobar la primera nota, nada de lo que entra por acá le llega al agente: su primera
@@ -1837,9 +1885,16 @@ const CASA = {
       let texto = String(m.text || m.caption || T`(un mensaje sin texto: una foto, un sticker o un audio)`).slice(0, 8000);
       const cita = m.reply_to_message && (m.reply_to_message.text || m.reply_to_message.caption);
       if (cita) texto = `(contestando a: «${String(cita).slice(0, 400)}${String(cita).length > 400 ? "…" : ""}»)\n${texto}`;
+      // Si tarda, Telegram manda lo mismo otra vez: cada aviso entra una sola vez.
+      const numero = Number(u.update_id) || 0;
+      if (numero && numero <= (Number(await conf(env.DB, "telegram_ultimo")) || 0)) return json({ ok: true });
+      if (numero) await ponerConf(env.DB, "telegram_ultimo", numero);
+      const foto = m.photo ? await fotoDeTelegram(env, m) : null;
+      if (foto) texto = conFoto(m.caption ? texto : "", await marcaFoto(env.DB, foto));
       await env.DB.prepare("INSERT INTO mensajes (creado, direccion, de, para, asunto, texto) VALUES (?,?,?,?,?,?)").bind(ahora(), "entra", "responsable", "agente", "Telegram", texto).run();
-      await ponerConf(env.DB, "despertar_por_mensaje", "1");
-      await ponerConf(env.DB, "despierta_familia", "1");
+      const turno = exclusivo(env.DB, () => contestarTelegram(env)).catch(() => {});
+      ctx.waitUntil(turno);  // si Telegram deja de esperar, que siga un rato más
+      await turno;
       return json({ ok: true });
     }
     if (partes[0] === "imagen" && partes[1]) {
@@ -1998,7 +2053,7 @@ const CASA = {
       const wh = await tg("setWebhook", { url: `${url.origin}/telegram`, secret_token: secreto, allowed_updates: ["message", "edited_message"], drop_pending_updates: true });
       if (!wh.ok) return json({ error: T`No se pudo armar el webhook: ` + (wh.description || T`sin detalle`) + T`. Quedó desconectado: volvé a correrlo.` }, 400);
       await ponerConf(db, "telegram_chat", chat);
-      if ((await conf(db, "inicio_cerrado")) === "1") await avisoCasa(db, TA`La casa ahora tiene Telegram. Lo que escribas con escribirte le llega al celular a la persona responsable, y si te contesta por ahí, te despierta.`).run();
+      if ((await conf(db, "inicio_cerrado")) === "1") await avisoCasa(db, TA`La casa ahora tiene Telegram. Lo que escribas con escribirte le llega al celular a la persona responsable. Lo que te escriba por ahí es parte de la conversación, y tu respuesta le llega sola.`).run();
       await ponerConf(db, "telegram_codigo", "");
       const hola = await tg("sendMessage", { chat_id: chat, text: T`Listo: por acá te va a avisar la casa cuando el agente te escriba, y lo que contestes acá le llega a él.` });
       return json({ ok: true, paso: "conectado", saludo: !!hola.ok, aviso_saludo: hola.ok ? "" : hola.description || "" });

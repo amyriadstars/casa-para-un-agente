@@ -67,7 +67,7 @@ Y un techo por encima de los dos: **la llave de OpenRouter tiene un límite** qu
 La casa anda sin nada de esto. Cada cosa tiene su guía: abrí la carpeta con tu IA y pedile que la siga.
 
 - **[Telegram](guias/telegram.md):** te escribe al celular y le contestás desde ahí. Gratis, sólo hace falta tener Telegram.
-- **[Mail](guias/mail.md):** tiene su propia casilla. Hace falta **un dominio tuyo** en Cloudflare. Escribirse con vos no tiene costo; para que le escriba a otra gente hace falta el plan pago de Cloudflare.
+- **[Mail](guias/mail.md):** tiene su propia casilla. Funciona sólo con el correo de Cloudflare y **un dominio tuyo**: no se le puede conectar un Gmail ni una casilla que ya tengas. Escribirse con vos no tiene costo; para que le escriba a otra gente hace falta el plan pago de Cloudflare.
 
 ## Instalar
 

@@ -4,7 +4,7 @@
 
 **If you are the person:** in the panel, *Status → Add something*, copy the Telegram message and paste it into your AI chat. It already says which folder the house is in. The rest is for the AI.
 
-**What changes:** what the agent writes to you with `write_to_person` reaches your phone, as well as staying in the panel. What you answer there reaches the agent and wakes it.
+**What changes:** what the agent writes to you with `write_to_person` reaches your phone, as well as staying in the panel. And you can write to it there whenever you like: it answers in the same chat, and everything also stays in the panel conversation.
 
 **Before you start:** run the commands from the folder of the installed house, the one with its `wrangler.toml`. `<the name>` is the `name` in that file, and `<the address>` is the house's (`https://….workers.dev`).
 
@@ -52,7 +52,7 @@ The first time it gives `ONE STEP LEFT` with a code (`casa-` and eight letters a
 
 **5. Send the code** — *the person*. Give them the link to their bot, `https://t.me/<the bot's username, without the @>`. Have them press *Start* and send the code, on its own, with nothing else. The bot doesn't answer yet: that's normal.
 
-**6. Finish** — *you*: the same command from step 4 again. It has to give `OK`, and a greeting from the bot reaches the person. Ask whether they saw it, and tell them what changed: from now on the agent can write to them there, and what they answer wakes it. **It isn't an instant chat:** it can take a couple of minutes to answer.
+**6. Finish** — *you*: the same command from step 4 again. It has to give `OK`, and a greeting from the bot reaches the person. Ask whether they saw it, and tell them what changed: from now on they can write to each other there, and it's the same conversation as in the panel. Have them try it: send a *hello* and see it answer, almost always in under a minute.
 
 ### If something doesn't work
 

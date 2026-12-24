@@ -59,7 +59,7 @@ Sometimes it looks for a name that doesn't exist. The ones most often mixed up:
 
 **A turn "didn't finish".** It was cut off partway, sometimes because the page was closed. If the conversation was left without a reply, have the person send the message again.
 
-**They wrote on Telegram and it doesn't answer.** It isn't instant: the house sees it within a minute, and thinking and answering take a little longer. If five minutes have passed, look in `revisar` at the latest turn with the reason *message*. If it isn't there, the house didn't receive it: `telegram-estado`. If it's there and it didn't use `write_to_person`, it read it and didn't answer that way, which can also be a decision. *"I saw that my Telegram woke you. If you wanted to answer me, it's with `write_to_person`."*
+**They wrote on Telegram and it doesn't answer.** It almost always answers in under a minute, and *typing…* shows while it thinks. If it was in the middle of something else, it answers when it finishes. If five minutes have passed, look at `revisar`: if there's no *conversation* turn at that time, the house didn't receive the message, and `telegram-estado` is next. If the turn is there and has a problem, it's the model or the balance.
 
 **Nothing arrives on Telegram.** `node instalar.mjs telegram-estado <the name> <the address> --en`. If that works, it's the agent that didn't use it: *"Write to me on Telegram with `write_to_person`."*
 
