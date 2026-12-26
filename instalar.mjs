@@ -22,9 +22,15 @@ function pedirOculto(pregunta) {
   return new Promise((res) => rl.question(decir(pregunta), (r) => { rl.close(); process.stdout.write("\n"); res(String(r).trim()); }));
 }
 
+// Espera un Enter sin mostrar nada de lo que se escriba. Dice "volvé acá", así que hay quien pega la llave
+// en vez de apretar sólo Enter (26 dic 2026): antes quedaba a la vista en la terminal. Ahora no se ve,
+// y si lo pegado es la llave, sirve igual.
 function esperarEnter(texto) {
-  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-  return new Promise((res) => rl.question(decir(texto), () => { rl.close(); res(); }));
+  process.stdout.write(decir(texto) + "\n");
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: true });
+  rl._writeToOutput = () => {};
+  rl.on("SIGINT", () => { rl.close(); process.exit(130); });
+  return new Promise((res) => rl.question("", (r) => { rl.close(); res(String(r).trim()); }));
 }
 
 // Lee la llave del portapapeles: la persona la copia y no tiene que pegar nada en ningún lado.
@@ -72,14 +78,14 @@ if (cmd === "llaves") {
   if (process.stdin.isTTY) {
     const donde = esOR ? "la página de llaves de OpenRouter" : "el chat con BotFather";
     for (let intento = 1; intento <= 3 && !llave; intento++) {
-      await esperarEnter(`\nAhora andá a ${donde}, copiá ${que} (${esOR ? "con el botón de copiar" : "tocándola se copia sola"}), y volvé acá a apretar Enter. `);
-      const leido = delPortapapeles();
+      const pegado = await esperarEnter(`\nAhora andá a ${donde}, copiá ${que} (${esOR ? "con el botón de copiar" : "tocándola se copia sola"}), y volvé acá a apretar Enter. `);
+      const leido = (esOR ? /^sk-or-\S+$/ : /^\d+:\S+$/).test(pegado) ? pegado : delPortapapeles();
       if (!leido) { console.log("No encontré nada copiado."); continue; }
       if (/instalar\.mjs|\s/.test(leido)) { console.log(`Lo que tenés copiado no es ${que}${/instalar\.mjs/.test(leido) ? " (todavía es el comando)" : " (tiene espacios o varias líneas)"}. Copiá sólo la llave.`); continue; }
       llave = leido;
     }
   }
-  if (llave) console.log(`Leí ${que} del portapapeles (${llave.length} caracteres). No la muestro.`);
+  if (llave) console.log(`Recibí ${que} (${llave.length} caracteres). No la muestro.`);
   else {
     llave = await pedirOculto(`No encontré nada copiado. Pegá ${que} y apretá Enter (no se va a ver): `);
     if (!llave) { console.log(`MAL  No llegó nada. Copiá ${que} (que quede en el portapapeles) y volvé a correr el comando.`); process.exit(1); }

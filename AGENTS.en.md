@@ -93,7 +93,7 @@ Then **they run this in their own terminal** (not in yours: they can't type ther
 node instalar.mjs openrouter <the name> --en
 ```
 
-**First it waits:** it tells them to go to OpenRouter, copy the key and press Enter again. *(If they copied it earlier, the clipboard would hold the command, which they copied in order to paste it.)* Then it reads the key from the clipboard without showing it, says so if what was copied isn't a key, says how many characters it read, **tests it against OpenRouter** (whether it's recognised and what limit it has), and only then saves it in the house. It has to end in `OK`. **You don't see it or ask for it.**
+**First it waits:** it tells them to go to OpenRouter, copy the key and press Enter again. Whatever they type or paste there doesn't show; if they paste the key instead of just pressing Enter, that works too. *(If they copied it earlier, the clipboard would hold the command, which they copied in order to paste it.)* Then it reads the key from the clipboard without showing it, says so if what was copied isn't a key, says how many characters it read, **tests it against OpenRouter** (whether it's recognised and what limit it has), and only then saves it in the house. It has to end in `OK`. **You don't see it or ask for it.**
 
 - Give them the whole command, with the line to get into the folder first (on Windows: `Set-Location -LiteralPath '<the path of this folder>'`).
 - **Don't give them `npx wrangler secret put` to run:** on Windows, PowerShell often blocks `npx`, and even when it works it shows a single asterisk and doesn't say whether the key arrived. `node` isn't blocked.

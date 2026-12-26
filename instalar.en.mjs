@@ -9,7 +9,7 @@ const PARES = [
   [" de OpenRouter", " from OpenRouter"], [" del bot de Telegram", " of the Telegram bot"],
   ["No encontré nada copiado. Pegá la llave", "The clipboard is empty. Paste the key"], [" y apretá Enter (no se va a ver): ", " and press Enter (it won't show): "], ["No encontré nada copiado.", "The clipboard is empty."],
   ["Lo que tenés copiado no es la llave", "What you copied isn’t the key"], [" (todavía es el comando)", " (it's still the command)"], [" (tiene espacios o varias líneas)", " (it has spaces or several lines)"], [". Copiá sólo la llave.", ". Copy only the key."],
-  ["Leí la llave", "I read the key"], [" del portapapeles (", " from the clipboard ("], [" caracteres). No la muestro.", " characters). I'm not showing it."],
+  ["Recibí la llave", "I got the key"], [" caracteres). No la muestro.", " characters). I'm not showing it."],
   ["No llegó nada. Copiá la llave", "Nothing was received. Copy the key"], [" (que quede en el portapapeles) y volvé a correr el comando.", " (so that it's in the clipboard) and run the command again."],
   ["Recibí ", "Received "], [" caracteres.", " characters."],
   ["Lo copiado tiene espacios o varias líneas: no parece la llave", "What was copied has spaces or several lines: it doesn't look like the key"], [". Copiá sólo la llave y volvé a correr el comando.", ". Copy only the key and run the command again."],

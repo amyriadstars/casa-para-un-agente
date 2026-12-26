@@ -95,7 +95,7 @@ Después, **que ella misma corra en su terminal** (no en la tuya: ahí no puede 
 node instalar.mjs openrouter <el nombre>
 ```
 
-**Primero espera:** le dice que vaya a OpenRouter, copie la llave y vuelva a apretar Enter. *(Si la copiara antes, el portapapeles tendría el comando, que ella copió para pegarlo.)* Después lee la llave del portapapeles sin mostrarla, avisa si lo copiado no es una llave, dice cuántos caracteres leyó, **la prueba contra OpenRouter** (si la reconoce y qué límite tiene) y recién ahí la guarda en la casa. Tiene que terminar en `OK`. **Vos no la ves ni la pedís.**
+**Primero espera:** le dice que vaya a OpenRouter, copie la llave y vuelva a apretar Enter. Lo que escriba o pegue ahí no se ve; si pega la llave en vez de apretar sólo Enter, sirve igual. *(Si la copiara antes, el portapapeles tendría el comando, que ella copió para pegarlo.)* Después lee la llave del portapapeles sin mostrarla, avisa si lo copiado no es una llave, dice cuántos caracteres leyó, **la prueba contra OpenRouter** (si la reconoce y qué límite tiene) y recién ahí la guarda en la casa. Tiene que terminar en `OK`. **Vos no la ves ni la pedís.**
 
 - Dale el comando entero, con la línea para pararse en la carpeta antes (en Windows: `Set-Location -LiteralPath '<la ruta de esta carpeta>'`).
 - **No le des `npx wrangler secret put` para que lo corra ella:** en Windows, PowerShell suele bloquear `npx` (*"la ejecución de scripts está deshabilitada"*), y aunque ande, muestra un solo asterisco y no dice si llegó la llave. `node` no tiene ese bloqueo.
