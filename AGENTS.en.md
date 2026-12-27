@@ -84,7 +84,7 @@ If `secret put` says the worker doesn't exist and offers to create it, accept.
 **They need to have the account with credit already** (the README suggests putting in 5 dollars). If they don't, stop here: have them create it at openrouter.ai, add credit, and come back. **You don't create accounts or add credit.** With the account ready, guide them to do this with their own hands:
 
 1. Go to https://openrouter.ai/settings/keys with their account.
-2. Create a new key **with a spending limit** (suggested: 5 dollars). That limit is the ceiling for everything: if it's reached, the agent doesn't think until they raise it.
+2. Create a new key **with a spending limit** (suggested: 10 dollars, **renewing every month**: *monthly*). That limit is the ceiling for everything: if it's reached, the agent doesn't think until it renews or they raise it. **Tell them this, in these words or similar:** the key and the account have separate caps, and adding credit to the account doesn't raise the key's limit. If the agent ever stops answering, the panel says which of the two it is.
 3. Not copy it yet: the command below will tell them when.
 
 Then **they run this in their own terminal** (not in yours: they can't type there), from this folder:

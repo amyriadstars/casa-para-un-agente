@@ -51,7 +51,14 @@ Sometimes it looks for a name that doesn't exist. The ones most often mixed up:
 
 ## What the house does
 
-**It doesn't answer, or answers "No balance left".** Look at the balance and at whether the house reached its cap for today. With both used up, it comes back tomorrow, or the person raises the limits in *Terms*. If a turn says *error del modelo* (model error), the problem is at OpenRouter: have the person check whether they have credit left and whether the key reached its limit. `node instalar.mjs probar <the name> <the address> --actualizacion --en` tests the key.
+**It doesn't answer because of money.** There are four caps, and the panel says which one it is:
+
+- *That's all there is for talking today*: it renews at midnight, or the person presses *Keep talking today*, below the conversation. If it happens often, have them raise *For talking, per day* in *Terms*.
+- *No balance* on a waking: the agent spent its own budget. More comes in the next day. It's raised in *Terms*, under *For their own things, per day*.
+- *The OpenRouter key has reached its spending limit*: have the person raise the key's limit at openrouter.ai/settings/keys. **Adding credit doesn't fix it.** It's best if the limit renews every month.
+- *The OpenRouter account has run out of credit*: have the person add more at openrouter.ai/settings/credits.
+
+With the last two, the house stops trying, checks by itself every half hour and carries on when it's back. To avoid waiting, there's *Done, try now*. If a turn says *error del modelo* (model error) and it's none of these, the problem is at OpenRouter or with the model: try again in a while. `node instalar.mjs probar <the name> <the address> --actualizacion --en` tests the key.
 
 **It stopped drawing or looking at images, and it used to work.** Cloudflare's AI does both, and on the free account it has a daily quota: enough for about 130 drawings. If it's exceeded, it gives an error until the limit resets at 00:00 UTC.
 

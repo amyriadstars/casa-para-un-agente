@@ -176,7 +176,9 @@ async function acreditar(db) {
   await ponerConf(db, "ultimo_dia", dia);
 }
 
-// Lo que paga la casa se suma también por día. Si el día pasa el tope (config.tope_casa_dia, en dólares; 0,05 si
+// Dos bolsillos: lo suyo (asignacion y saldo) y la charla (tope_casa_dia). La charla no le saca saldo al agente, salvo que
+// la persona haya puesto 0 para charlar: ahí hay uno solo, el de él.
+// Lo que paga la casa se suma también por día. Si el día pasa el tope (config.tope_casa_dia, en dólares; TOPE_CASA_DIA si
 // no hay), frena todo lo que paga la casa hasta el otro día ("que se acaben y no le dejen actuar"): la charla de
 const TOPE_CASA_DIA = 0.25;
 async function sumarCasa(env, db, c) {
@@ -185,12 +187,12 @@ async function sumarCasa(env, db, c) {
   let d = {}; try { d = JSON.parse((await conf(db, "gasto_casa_hoy")) || "{}"); } catch {}
   if (d.dia !== hoy()) d = { dia: hoy(), usd: 0, avisado: false };
   d.usd = +(d.usd + c).toFixed(6);
-  const tope = await topeCasa(db);
+  const tope = await topeCasa(db) + (d.extra || 0);
   const chat = await conf(db, "telegram_chat");
   if (d.usd >= tope && !d.avisado && env && env.TELEGRAM_TOKEN && chat) {
     d.avisado = true;
     {
-      try { await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chat, text: T`🧾 [la casa] Hoy la casa ya pagó ${(d.usd * 100).toFixed(1)} centavos, y el tope es ${(tope * 100).toFixed(0)}. Pueden seguir charlando: ahora se usa el saldo del agente. Para que no pase, subí «La casa cubre por día» en el panel, en Condiciones → Lo que se puede cambiar.` }) }); } catch {}
+      try { await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chat, text: T`🧾 [la casa] Hoy ya se gastaron ${(d.usd * 100).toFixed(1)} centavos en charlar, y el tope es ${(tope * 100).toFixed(0)}. Se renueva a la medianoche. Si quieren seguir hoy, abrí el panel: abajo de la conversación está «Seguir hoy».` }) }); } catch {}
     }
   }
   await ponerConf(db, "gasto_casa_hoy", JSON.stringify(d));
@@ -202,10 +204,100 @@ async function topeCasa(db) {
 }
 async function casaEnTope(db) {
   let d = {}; try { d = JSON.parse((await conf(db, "gasto_casa_hoy")) || "{}"); } catch {}
-  const tope = await topeCasa(db);
+  const tope = await topeCasa(db) + (d.dia === hoy() ? d.extra || 0 : 0);
   const usd = d.dia === hoy() ? d.usd || 0 : 0;  // no haber gastado todavía no es tener permiso para gastar
   return usd >= tope ? { usd, tope } : null;
 }
+
+const anotarGasto = (db, que, usd) => db.prepare("INSERT INTO gastos (creado, que, usd) VALUES (?,?,?)").bind(ahora(), que, usd);
+
+// ── Cuando se corta la plata ─────────────────────────────────────────────
+// Hay dos topes afuera de la casa, y se arreglan en lugares distintos: el crédito de la cuenta de OpenRouter y el límite
+// de la llave. Cargar crédito no sube el límite. La casa dice cuál es, deja de intentar, y prueba sola hasta que vuelve.
+function cualFreno(status, error) {
+  const de = error?.metadata?.limit_source || "", dice = String(error?.message || "");
+  if (de === "openrouter_in_flight_budget") return null;  // demasiados pedidos juntos: se pasa solo
+  if (/key_limit|_budget$/.test(de)) return "llave";
+  if (de === "openrouter_credits") return "credito";
+  if (status === 403 && /limit exceeded/i.test(dice)) return "llave";
+  return status === 402 ? "credito" : null;
+}
+const textoFreno = (cual) => cual === "llave"
+  ? T`La llave de OpenRouter llegó a su límite de gasto. Cargar crédito no alcanza: hay que subirle el límite a la llave, en openrouter.ai/settings/keys.`
+  : T`Se terminó el crédito de la cuenta de OpenRouter. Se carga en openrouter.ai/settings/credits.`;
+const leerFreno = async (db) => { try { return JSON.parse((await conf(db, "freno_plata")) || "null"); } catch { return null; } };
+const CADA_PRUEBA = 30 * 60000;
+async function avisarPersona(env, texto) {
+  const chat_id = await conf(env.DB, "telegram_chat");
+  if (chat_id && env.TELEGRAM_TOKEN && env.MODELO_FALSO !== "1") await tgPedir(env, "sendMessage", { chat_id, text: texto }).catch(() => {});
+}
+async function ponerFreno(env, cual) {
+  const antes = await leerFreno(env.DB);
+  await ponerConf(env.DB, "freno_plata", JSON.stringify({ cual, desde: antes?.desde || ahora(), probado: Date.now() }));
+  if (antes?.cual !== cual) await avisarPersona(env, T`🧾 [la casa] ` + textoFreno(cual) + T` Cuando esté, la casa se da cuenta sola en menos de una hora.`);
+}
+// Lo que OpenRouter dice de la llave. Se guarda diez minutos para no preguntarle en cada vuelta del panel.
+async function estadoLlave(env, yaMismo) {
+  const db = env.DB;
+  let v = null; try { v = JSON.parse((await conf(db, "llave")) || "null"); } catch {}
+  if (env.MODELO_FALSO === "1") return v;
+  if (v && !yaMismo && Date.now() - v.visto < 600000) return v;
+  const r = await fetch("https://openrouter.ai/api/v1/key", { headers: { authorization: `Bearer ${env.OPENROUTER_KEY}` }, signal: AbortSignal.timeout(6000) }).catch(() => null);
+  if (!r || !r.ok) return v;
+  const d = (await r.json().catch(() => ({}))).data;
+  if (!d) return v;
+  v = { visto: Date.now(), limite: d.limit ?? null, queda: d.limit_remaining ?? null, reinicia: d.limit_reset ?? null, usado: d.usage ?? null };
+  await ponerConf(db, "llave", JSON.stringify(v));
+  return v;
+}
+// ¿Volvió la plata? Con la llave alcanza con preguntar. El crédito no se puede leer con esta llave: se prueba con un pedido mínimo.
+async function probarFreno(env, freno) {
+  const db = env.DB;
+  let anda;
+  if (env.MODELO_FALSO === "1") anda = !(await conf(db, "plata_falsa"));
+  else {
+    const llave = await estadoLlave(env, true);
+    anda = !(llave && llave.queda !== null && llave.queda <= 0);
+    if (anda) {
+      const r = await fetch("https://openrouter.ai/api/v1/chat/completions", { method: "POST", signal: AbortSignal.timeout(30000),
+        headers: { authorization: `Bearer ${env.OPENROUTER_KEY}`, "content-type": "application/json", "x-title": "casa nube" },
+        body: JSON.stringify({ model: await conf(db, "modelo"), messages: [{ role: "user", content: "." }], max_tokens: 16 }) }).catch(() => null);
+      const res = r ? await r.json().catch(() => ({})) : {};
+      anda = !!(r && r.ok && res.choices);
+      const cual = r && !anda ? cualFreno(r.status, res.error) : null;
+      if (cual) freno = { ...freno, cual };
+    } else freno = { ...freno, cual: "llave" };
+  }
+  if (!anda) { await ponerConf(db, "freno_plata", JSON.stringify({ ...freno, probado: Date.now() })); return freno; }
+  // Volvió. Si tiene reloj, no espera a la próxima vuelta: arranca en el próximo latido.
+  await ponerConf(db, "freno_plata", "");
+  if ((await conf(db, "sin_reloj")) !== "1") await ponerConf(db, "proximo", ahora());
+  return null;
+}
+// Una llave con límite que no se renueva se termina un día. Se avisa una vez, una semana antes al ritmo que viene gastando.
+async function quedaPoco(env) {
+  const db = env.DB, llave = await estadoLlave(env);
+  if (!llave || llave.limite === null || llave.reinicia || !(llave.queda > 0)) return null;
+  const g = await db.prepare("SELECT COALESCE(SUM(costo),0) AS usd, MIN(inicio) AS desde FROM despertares WHERE inicio >= ?").bind(new Date(Date.now() - 7 * 86400000).toISOString()).first();
+  const dias = g.desde ? Math.max(1, (Date.now() - new Date(g.desde)) / 86400000) : 1, porDia = g.usd / dias;
+  const alcanza = porDia > 0 ? Math.floor(llave.queda / porDia) : null;
+  return (alcanza !== null && alcanza < 7) || llave.queda < llave.limite * 0.1 ? { queda: llave.queda, dias: alcanza } : null;
+}
+const textoPoco = (p) => T`A la llave de OpenRouter le quedan ${(p.queda * 100).toFixed(0)} centavos${p.dias === null ? "" : T` (unos ${p.dias} días a este ritmo)`}. Ese límite no se renueva solo: se sube, o se le pone que se renueve cada mes, en openrouter.ai/settings/keys.`;
+async function avisarSiQuedaPoco(env) {
+  const db = env.DB, p = await quedaPoco(env), avisado = (await conf(db, "avisado_poco")) === "1";
+  if (!!p === avisado) return;
+  await ponerConf(db, "avisado_poco", p ? "1" : "0");
+  if (p) await avisarPersona(env, T`🧾 [la casa] ` + textoPoco(p));
+}
+
+// Para qué alcanza. Centavos por despertar y por respuesta, medidos en dos casas que ya andan (diciembre de 2026).
+// Un despertar es casi todo lo que hace en él: el que lee la web y escribe cuesta bastante más que el que mira y se duerme.
+const MEDIDO = {
+  "deepseek/deepseek-v4.1-flash-1017": [2.0, 0.66],
+  "qwen/qwen3.8-flash": [1.7, 0.6],
+  "xiaomi/mimo-v2.6-flash": [0.6, 0.27],
+};
 
 function asuntoLegible(s) {
   return String(s).replace(/=\?([^?]+)\?([bBqQ])\?([^?]*)\?=(\s+(?==\?))?/g, (m, cs, enc, txt) => {
@@ -280,6 +372,7 @@ async function cobrarMirar(db) {
   const s = parseFloat(await conf(db, "saldo")) || 0;
   if (s < PRECIO_MIRAR) return false;
   await ponerConf(db, "saldo", (s - PRECIO_MIRAR).toFixed(6));
+  await anotarGasto(db, "mirar", PRECIO_MIRAR).run();
   return true;
 }
 
@@ -694,6 +787,7 @@ async function usar(env, db, despertar, nombre, a) {
         const id = Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => b.toString(36).padStart(2, "0")).join("");
         await db.prepare("INSERT INTO imagenes (id, creado, descripcion, datos) VALUES (?,?,?,?)").bind(id, ahora(), desc, r.image).run();
         await ponerConf(db, "saldo", (saldo - PRECIO_IMAGEN).toFixed(6));
+        await anotarGasto(db, "dibujar", PRECIO_IMAGEN).run();
         return T`Listo. Tu imagen está en ${await urlCasa(db)}/imagen/${id} (la puede ver cualquiera que tenga la dirección). Su nombre: ${id}.`;
       } catch (e) { return T`El dibujo no salió: ` + e.message; }
     }
@@ -713,6 +807,7 @@ async function usar(env, db, despertar, nombre, a) {
         const titulo = await page.title();
         const texto = await page.evaluate(() => (document.body ? document.body.innerText : ""));
         await ponerConf(db, "saldo", ((parseFloat(await conf(db, "saldo")) || 0) - PRECIO_NAVEGADOR).toFixed(6));
+        await anotarGasto(db, "navegador", PRECIO_NAVEGADOR).run();
         const estado = r ? r.status() : "?";
         if (/just a moment|verificaci[oó]n de seguridad|verify you are human|verific[aá] que (sos|eres) humano|attention required/i.test(titulo + " " + texto.slice(0, 400)))
           return T`(${estado}) ${url}\n\nLa página pide verificar que sos humano. Desde acá no se pasa, y no está bien intentarlo: es la decisión del sitio. Buscá otra fuente.\n\n${await textoSaldo(db)}`;
@@ -955,26 +1050,32 @@ async function pensar(env, db, id, mensajes, { pagaCasa, maxPasos, pagaLectura =
     { id: { type: "integer" }, aceptar: { type: "boolean" } }, ["id","aceptar"])));
   const modelo = await conf(db, "modelo");
   let saldo = parseFloat(await conf(db, "saldo"));
+  let freno = await leerFreno(db);
+  const separada = motivo === "charla" && await topeCasa(db) > 0;  // la charla termina la respuesta que empezó, sin tocar el saldo de él
   let pasos = 0, costo = 0, final = "", falloModelo = false, antes = "";
   while (pasos < maxPasos) {
     if (!pagaCasa && saldo <= 0) { final = final || "(se terminó el saldo en el medio)"; break; }
-    if (pagaCasa && await casaEnTope(db)) {
+    if (pagaCasa && !separada && await casaEnTope(db)) {
       if (saldo <= 0) { final = "(sin saldo para continuar)"; break; }
       pagaCasa = false;
     }
     const simulado = env.MODELO_FALSO === "1";
-    const r = simulado ? Response.json(pasoLocal(tools, pasos, motivo, pendiente, env.ACEPTAR_MODELO !== "0")) : await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    const falsa = simulado && await conf(db, "plata_falsa");
+    const r = falsa ? Response.json({ error: { message: "prueba", metadata: { limit_source: falsa === "llave" ? "openrouter_key_limit" : "openrouter_credits" } } }, { status: 402 }) : simulado ? Response.json(pasoLocal(tools, pasos, motivo, pendiente, env.ACEPTAR_MODELO !== "0")) : await fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
       headers: { authorization: `Bearer ${env.OPENROUTER_KEY}`, "content-type": "application/json", "x-title": "casa nube" },
       body: JSON.stringify({ model: modelo, messages: mensajes, tools, max_tokens: 6000, usage: { include: true } }),
     });
     const res = await r.json();
     if (!r.ok || !res.choices) {
+      const cual = cualFreno(r.status, res.error);
+      if (cual) await ponerFreno(env, cual);
       if (antes) break;  // lo que ya había dicho vale; sólo falló el paso de más
       falloModelo = true;
       final = `(error del modelo: ${r.status} ${JSON.stringify(res.error || res).slice(0, 300)})`;
       break;
     }
+    if (freno) { await ponerConf(db, "freno_plata", ""); freno = null; }
     pasos++;
     const c = (res.usage && res.usage.cost) || 0;
     costo += c;
@@ -1114,7 +1215,8 @@ async function contestarTelegram(env) {
   finally { clearInterval(cada); }
   // Contestado: no vuelve a entrar, tampoco si falló el modelo. En ese caso se lo dice, en vez de insistir gastando.
   await db.prepare(`UPDATE mensajes SET leido = 1 WHERE id IN (${nuevos.map(() => "?").join(",")})`).bind(...nuevos.map((x) => x.id)).run();
-  await mandarPorTelegram(env, respuesta ?? T`[la casa] Falló el modelo y no pudo contestar. Mandáselo de nuevo.`);
+  const freno = respuesta === null ? await leerFreno(db) : null;
+  await mandarPorTelegram(env, respuesta ?? (freno ? T`[la casa] No pudo contestar. ` + textoFreno(freno.cual) : T`[la casa] Falló el modelo y no pudo contestar. Mandáselo de nuevo.`));
 }
 // Una foto que llega por Telegram, si no es muy pesada.
 async function fotoDeTelegram(env, m) {
@@ -1140,10 +1242,14 @@ async function charlar(env, texto, imagen, turno, telegram) {
   const marca = guardar(db, "ultimo_turno_panel", turno);
   const pagaCasa = !(await casaEnTope(db));
   if (!pagaCasa) {
+    if (await topeCasa(db) > 0) {  // el panel ni llega hasta acá: esto es para Telegram
+      await db.batch([entrada, marca]);
+      return T`[la casa] Por hoy se terminó lo que hay para charlar. Tu mensaje quedó guardado, y se renueva a la medianoche. Si quieren seguir hoy, abrí el panel: abajo de la conversación está «Seguir hoy».`;
+    }
     await acreditar(db);
     if (Number(await conf(db,"saldo")) <= 0) {
       await db.batch([entrada, marca]);
-      return T`[la casa] Sin saldo para responder. Tu mensaje quedó guardado. Para seguir hoy, subí «La casa cubre por día» en el panel, en Condiciones → Lo que se puede cambiar.`;
+      return T`[la casa] Sin saldo para responder. Tu mensaje quedó guardado. Para seguir hoy, subí «Para charlar, por día» en el panel, en Condiciones → Lo que se puede cambiar.`;
     }
   }
   const modelo = await conf(db, "modelo");
@@ -1178,7 +1284,7 @@ async function charlar(env, texto, imagen, turno, telegram) {
 
 const INICIO_FABRICA = {
   persona: "", idioma: "es", zona: ZONA, nombre: "", punta: "", trabajo: "",
-  asignacion: 0.10, ahorro_dias: AHORRO_DIAS, tope_casa_dia: TOPE_CASA_DIA, modelo: MODELOS[0],
+  asignacion: 0.05, ahorro_dias: AHORRO_DIAS, tope_casa_dia: TOPE_CASA_DIA, modelo: MODELOS[0],
   horas_base: HORAS_BASE, elige_reloj: true, pasos_max: PASOS_MAX,
   web: true, navegador: true, mirar_imagenes: true, imagenes: true, diario: false,
 };
@@ -1257,6 +1363,8 @@ async function respuestaInicial(env, mensajes, tools, cerrar, modelo) {
     signal: AbortSignal.timeout(60000)
   });
   const data = await res.json();
+  const cual = res.ok ? null : cualFreno(res.status, data.error);
+  if (cual) throw Object.assign(new Error(textoFreno(cual)), { plata: true });
   if (!res.ok || !data.choices?.[0]?.message || !Number.isFinite(data.usage?.cost) || data.usage.cost < 0)
     throw new Error(`Respuesta incompleta del modelo (${res.status}): ${JSON.stringify(data.error || data).slice(0, 200)}`);
   return { mensaje: data.choices[0].message, costo: data.usage.cost };
@@ -1384,12 +1492,14 @@ async function conversar(req, env, url) {
       const total = Number(await conf(db, "gasto_casa")) || 0;
       await db.batch([
         guardar(db, "gasto_casa", (total + costo).toFixed(6)),
-        guardar(db, "gasto_casa_hoy", JSON.stringify({ dia, usd: +(usado + costo).toFixed(6), avisado: false }))
+        guardar(db, "gasto_casa_hoy", JSON.stringify({ dia, usd: +(usado + costo).toFixed(6), avisado: false })),
+        anotarGasto(db, "llegada", costo)
       ]);
     } else {
       await db.batch([
         guardar(db, "saldo", (restante - costo).toFixed(6)),
-        guardar(db, "ultimo_dia", dia)
+        guardar(db, "ultimo_dia", dia),
+        anotarGasto(db, "llegada", costo)
       ]);
     }
     mensajes.push(mensaje);
@@ -1448,7 +1558,7 @@ async function estadoPanel(env, db) {
     cerrado: (await conf(db, "inicio_cerrado")) === "1",
     telegram: await telegramListo(env, db),
     disponible: { mirar_imagenes: !!env.AI, imagenes: !!env.AI, navegador: !!env.BROWSER },
-    modelos: MODELOS,
+    modelos: MODELOS, medido: MEDIDO,
   };
 }
 const CAMPOS_CASA = ["asignacion", "ahorro_dias", "tope_casa_dia", "horas_base", "pasos_max",
@@ -1500,7 +1610,7 @@ async function charlaPanel(db, leer) {
       porTurno.get(p.despertar).push(etiquetaPaso(p));
     }
   }
-  const hilo = await leer(existe ? `SELECT c.*,r.despertar,d.motivo='charla' AS en_vivo FROM charla c
+  const hilo = await leer(existe ? `SELECT c.*,r.despertar,d.motivo='charla' AS en_vivo,d.costo FROM charla c
     LEFT JOIN respuestas_panel r ON r.mensaje=c.id LEFT JOIN despertares d ON d.id=r.despertar ORDER BY c.id` : "SELECT * FROM charla ORDER BY id");
   return hilo.map(m => m.quien !== "el" ? m : {
     ...m, texto: sinHora(m.texto), herramientas: m.despertar ? porTurno.get(m.despertar) || [] : null
@@ -1531,6 +1641,15 @@ async function accionBuzon(db, b) {
   return r.meta.changes ? json({ ok: true }) : json({ error: T`El buzón está lleno: hay ${SIN_ABRIR_MAX} cosas sin abrir.` },409);
 }
 
+// Lo que muestra el panel de la plata: cuánto va hoy de cada bolsillo, y si algo se cortó o está por cortarse.
+async function datosPlata(env) {
+  const db = env.DB, freno = await leerFreno(db), poco = freno ? null : await quedaPoco(env);
+  let d = {}; try { d = JSON.parse((await conf(db, "gasto_casa_hoy")) || "{}"); } catch {}
+  const mio = d.dia === hoy(), tope = await topeCasa(db);
+  return { charla: { usado: mio ? d.usd || 0 : 0, tope: tope + (mio ? d.extra || 0 : 0), separada: tope > 0 },
+    llave: await estadoLlave(env), freno: freno && { cual: freno.cual, texto: textoFreno(freno.cual) }, poco: poco && textoPoco(poco) };
+}
+
 async function datosCasa(env) {
   const db = env.DB;
   const leer = async sql => (await db.prepare(sql).all()).results;
@@ -1556,6 +1675,8 @@ async function datosCasa(env) {
     ventanas: await leer("SELECT * FROM ventanas ORDER BY id DESC"),
     caras: await leer("SELECT * FROM caras ORDER BY id DESC"),
     despierto: await despierto(db),
+    plata: await datosPlata(env), medido: MEDIDO,
+    gastos: await leer("SELECT creado,que,usd FROM gastos ORDER BY id"),
     sumar: { carpeta: c.instalada_en || "", telegram: !!(env.TELEGRAM_TOKEN && c.telegram_chat), mail: !!c.direccion },
     notas: await leer("SELECT * FROM notas_viejas ORDER BY id DESC"),
     registros: await leer("SELECT * FROM registros ORDER BY id DESC"),
@@ -1569,7 +1690,7 @@ async function datosCasa(env) {
     propositos: await leer("SELECT * FROM propositos ORDER BY id DESC"),
     cambios: await leer("SELECT * FROM cambios ORDER BY id DESC"),
     pedidos: await leer("SELECT * FROM pedidos ORDER BY id DESC"),
-    despertares: await leer("SELECT id,inicio,fin,motivo,pasos,costo,final FROM despertares ORDER BY id DESC")
+    despertares: await leer("SELECT id,inicio,fin,motivo,modelo,pasos,costo,final FROM despertares ORDER BY id DESC")
   };
 }
 
@@ -1596,6 +1717,18 @@ async function accionCasa(env, b) {
       }
       if (lista.length) cambios.push(avisoCasa(db,TA`Cambios en la casa: ` + lista.join(", ")));
       break;
+    }
+    case "seguir_hoy": {  // la charla llegó a su tope y la persona quiere seguir: otro tanto, sólo por hoy
+      const tope = await topeCasa(db), lleno = await casaEnTope(db);
+      if (!tope || !lleno) return json({ error: T`La charla no está en su tope.` },409);
+      const d = JSON.parse(await conf(db,"gasto_casa_hoy"));
+      cambios.push(guardar(db,"gasto_casa_hoy",JSON.stringify({ ...d, extra: +((d.extra || 0) + Math.max(tope, d.usd - lleno.tope + tope)).toFixed(6), avisado: false })));
+      break;
+    }
+    case "probar_plata": {
+      const freno = await leerFreno(db);
+      const sigue = freno && await probarFreno(env, freno);
+      return sigue ? json({ error: T`Todavía no: ` + textoFreno(sigue.cual) },409) : json({ ok: true });
     }
     case "modelo": {
       const actual = await conf(db,"modelo");
@@ -1651,6 +1784,8 @@ async function accionCasa(env, b) {
 async function latido(env) {
   const db = env.DB;
   if (await conf(db,"inicio_cerrado") !== "1" || await conf(db,"reloj") !== "prendido") return;
+  const freno = await leerFreno(db);  // sin plata no se intenta despertarlo: se prueba si volvió, y lo pendiente espera
+  if (freno && (Date.now() - freno.probado < CADA_PRUEBA || await probarFreno(env, freno))) return;
   const estado = await conf(db,"estado_casa");
   const proximo = await conf(db,"proximo");
   const toca = await conf(db,"sin_reloj") !== "1" && (!proximo || new Date(proximo) <= new Date());
@@ -1667,6 +1802,8 @@ async function latido(env) {
     await ponerConf(db,"despertar_por_mensaje","0");
     await despertar(env,"mensaje");
   } else if (toca) await despertar(env,"reloj");
+  else return;
+  await avisarSiQuedaPoco(env).catch(() => {});
 }
 
 function pasoLocal(tools, paso, motivo, pendiente, aceptar) {
@@ -1720,7 +1857,7 @@ async function panel(req, env, url, partes) {
       // Que el error se pueda leer: queda en la casa (lo ve el informe y /admin/todo) y se muestra corto.
       const detalle = String((e && e.message) || e).slice(0, 300);
       await ponerConf(db, "ultimo_error_inicio", JSON.stringify({ fecha: ahora(), detalle })).catch(() => {});
-      return json({ error: T`No se pudo completar el turno. Revisá la conexión y el saldo antes de reintentar.`, detalle }, 502);
+      return json(e?.plata ? { error: detalle } : { error: T`No se pudo completar el turno. Revisá la conexión y el saldo antes de reintentar.`, detalle }, 502);
     }
   }
   if (partes[2] === "inicio" && req.method === "POST") {
@@ -1875,9 +2012,10 @@ const CASA = {
     const proximo = await conf(env.DB, "proximo");
     const hayMensaje = await conf(env.DB, "despertar_por_mensaje") === "1";
     const toca = await conf(env.DB, "sin_reloj") !== "1" && (!proximo || new Date(proximo) <= new Date());
+    const freno = await leerFreno(env.DB);
     const telegram = await conf(env.DB, "telegram_chat") && await conf(env.DB, "inicio_cerrado") === "1" && !["cerrada","cerrando"].includes(await conf(env.DB, "estado_casa")) && await env.DB.prepare(TG_SIN_CONTESTAR + " LIMIT 1").first();
     if (telegram) ctx.waitUntil(exclusivo(env.DB, () => contestarTelegram(env)));
-    else if (hayMensaje || toca) ctx.waitUntil(exclusivo(env.DB, () => latido(env)));
+    else if (freno ? Date.now() - freno.probado >= CADA_PRUEBA : hayMensaje || toca) ctx.waitUntil(exclusivo(env.DB, () => latido(env)));
   },
 
   async fetch(req, env, ctx) {
@@ -1971,8 +2109,12 @@ const CASA = {
             const ultima = await env.DB.prepare("SELECT quien,texto FROM charla ORDER BY id DESC LIMIT 1").first();
             return json({ respuesta: ultima?.quien === "el" ? ultima.texto : T`[la casa] Tu mensaje quedó guardado.` });
           }
+          // En el tope no se guarda nada: el texto le queda en el cuadro, al lado del botón para seguir.
+          if (await topeCasa(env.DB) > 0 && await casaEnTope(env.DB)) return json({ error: T`Por hoy se terminó lo que hay para charlar.` }, 409);
           const respuesta = await charlar(env, t, b.imagen, turno);
-          return respuesta === null ? json({error:T`Falló el modelo. Podés reintentar.`},502) : json({respuesta});
+          if (respuesta !== null) return json({ respuesta });
+          const freno = await leerFreno(env.DB);
+          return freno ? json({ error: textoFreno(freno.cual) }, 402) : json({error:T`Falló el modelo. Podés reintentar.`},502);
         });
       }
     }
@@ -2022,7 +2164,7 @@ const CASA = {
     }
     if (partes[1] === "todo") {
       const t = {};
-      for (const tabla of ["config", "registros", "mensajes", "despertares", "pasos", "pedidos", "charla", "llegada", "diario", "erratas", "nombres", "nombres_persona", "propositos", "cambios_modelo", "cambios", "buzon", "ventanas", "caras"]) t[tabla] = (await db.prepare(`SELECT * FROM ${tabla}`).all()).results;
+      for (const tabla of ["config", "registros", "mensajes", "despertares", "pasos", "pedidos", "charla", "llegada", "diario", "erratas", "nombres", "nombres_persona", "propositos", "cambios_modelo", "cambios", "buzon", "ventanas", "caras", "gastos"]) t[tabla] = (await db.prepare(`SELECT * FROM ${tabla}`).all()).results;
       t.config = t.config.filter((c) => !["alias", "telegram_secret"].includes(c.k));  // ni las casillas reales ni el secreto de Telegram salen de la casa
       return json(t);
     }
@@ -2083,7 +2225,7 @@ const CASA = {
       const r = await fetch("https://openrouter.ai/api/v1/key", { headers: { authorization: `Bearer ${env.OPENROUTER_KEY}` } }).catch(() => null);
       if (!r || !r.ok) return json({ ok: false, error: T`OpenRouter no reconoce la llave de la casa (${r ? r.status : T`sin conexión`}).` });
       const d = ((await r.json().catch(() => ({}))).data) || {};
-      return json({ ok: true, etiqueta: d.label || "", limite: d.limit ?? null, usado: d.usage ?? null });
+      return json({ ok: true, etiqueta: d.label || "", limite: d.limit ?? null, reinicia: d.limit_reset ?? null, queda: d.limit_remaining ?? null, usado: d.usage ?? null });
     }
     // Para verificar sin escribirle al bot (lo que se le escribe le llega al agente): el registro técnico de
     // Telegram (getWebhookInfo) y un saludo de la casa, que va de la casa a la persona y no toca al agente.

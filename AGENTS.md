@@ -86,7 +86,7 @@ Si `secret put` dice que el worker no existe y ofrece crearlo, aceptá.
 **La cuenta con crédito la tiene que tener de antes** (el README sugiere cargar 5 dólares). Si no la tiene, pará acá: que la cree en openrouter.ai y cargue crédito, y que vuelva. **Vos no creás cuentas ni cargás crédito.** Con la cuenta lista, guiala para que haga esto con sus manos:
 
 1. Entrar a openrouter.ai con su cuenta.
-2. En *Keys*, crear una llave nueva **con límite de gasto** (sugerido: 5 dólares). Ese límite es el techo de todo: si se toca, el agente no piensa hasta que lo suba.
+2. En *Keys*, crear una llave nueva **con límite de gasto** (sugerido: 10 dólares, **que se renueve cada mes**: *monthly*). Ese límite es el techo de todo: si se toca, el agente no piensa hasta que se renueve o ella lo suba. **Decile esto con estas palabras o parecidas:** la llave y la cuenta tienen topes separados, y cargar crédito en la cuenta no le sube el límite a la llave. Si algún día deja de contestar, el panel le dice cuál de los dos es.
 3. Todavía no la copie: el comando de abajo le va a decir cuándo.
 
 Después, **que ella misma corra en su terminal** (no en la tuya: ahí no puede escribir), parada en esta carpeta:

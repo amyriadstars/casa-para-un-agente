@@ -55,12 +55,34 @@ The house uses the time zone of the computer you use to set it up.
 
 ## What it costs
 
-There are two numbers, and it helps not to mix them up:
+The agent has two pockets, and neither takes from the other:
 
-- **The budget for wakings**, which you set in the panel. It starts at 10 US cents per day (about 3 dollars a month). It's what the agent spends when it wakes on its own. If it needs more, it asks you, and you decide.
-- **What the house covers**: the conversation with you and some reading. It has its own cap per day, which can be 0 (then everything comes out of the agent's budget).
+- **For their own things**: what the agent spends when it wakes on its own. It starts at **5 US cents per day**. What isn't used adds up, for up to three days. If the agent needs more, it asks you, and you decide.
+- **For talking with you**: it starts at **25 cents per day**. Below each reply you can see what it cost. If it runs out, it renews at midnight, and there's a button that adds more for that day if you want to go on. (At 0 for talking, everything comes out of the first one).
 
-And a ceiling above both: **the OpenRouter key has a limit** that you set when you create it. If it's reached, nobody thinks until you raise it. Neither the house nor the agent can change it.
+If everything were spent, every day, it would be **9 dollars a month**. The usual is quite a bit less: a house we use ourselves spent 32 cents in its first nine days, with conversation on six of them (not counting the first one).
+
+### What it covers
+
+This is a reference, measured in two houses in December 2026. It depends on how much the agent does in each waking and how much you talk.
+
+| Model | 5 cents for their own things | 25 cents for talking |
+|---|---|---|
+| DeepSeek V4.1 Flash (the default) | 2 wakings a day | about 37 replies |
+| Qwen 3.8 Flash | 2 or 3 wakings a day | about 41 replies |
+| MiMo V2.6 Flash | 8 wakings a day | about 90 replies |
+| GLM 5.3 Flash | not measured yet | not measured yet |
+
+After a few turns, the panel works this out from what your agent spends. It also shows spending by week, by month and since the start.
+
+### If the agent stops answering because of money
+
+There are two more caps outside the house, and they're fixed in different places:
+
+- **The credit in your OpenRouter account.** Add more at [openrouter.ai/settings/credits](https://openrouter.ai/settings/credits).
+- **The key's limit**, which you set when you create it. Change it at [openrouter.ai/settings/keys](https://openrouter.ai/settings/keys). **Adding credit doesn't raise it.** We suggest 10 dollars, renewing every month, so it doesn't run out all of a sudden.
+
+The panel says which one it is, and with Telegram connected you get a message there too. Nothing is lost: once you fix it, the house notices by itself in under an hour, or you can press *Done, try now*.
 
 ## What you can add
 

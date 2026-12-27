@@ -34,6 +34,7 @@ document.documentElement.dataset.luz = luzGuardada() || luzDeLaHora();
 </header>
 <main>
   <p id="aviso" role="status"></p>
+  <div id="corte" role="alert" hidden><p id="corteDice"></p><button type="button" class="boton sec" id="probarPlata">Ya está, probar ahora</button></div>
   <section id="charla" class="activo">
     <div class="caja">
       <h2>Conversación</h2>
@@ -48,12 +49,28 @@ document.documentElement.dataset.luz = luzGuardada() || luzDeLaHora();
           <label class="clip" title="Adjuntar una imagen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5 12.2 19.3a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/></svg><span class="oculto">Adjuntar una imagen</span><input type="file" id="archivoFoto" accept="image/*"></label>
           <button class="boton" id="principal">Enviar</button>
         </div>
-        <p class="cuando" id="cuando"></p>
+        <p class="cuando"><span id="cuando"></span> <span id="hoyCharla"></span> <button type="button" class="enlace" id="seguirHoy" hidden>Seguir hoy</button></p>
       </form>
     </div>
   </section>
   <section id="estado">
-    <div class="caja"><h2>Cómo está</h2><p id="saldo"></p><p id="proximo"></p></div>
+    <div class="caja"><h2>Cómo está</h2><p id="proximo"></p></div>
+    <div class="caja" id="plata"><h2>Lo que va gastando</h2>
+      <div class="bolsillos">
+        <div><b>Para lo suyo</b><span id="bolsilloSuyo"></span><small id="bolsilloSuyoPie"></small></div>
+        <div><b>Para charlar</b><span id="bolsilloCharla"></span><small id="bolsilloCharlaPie"></small></div>
+      </div>
+      <div class="periodos" role="group" aria-label="Período">
+        <button type="button" data-periodo="semana" aria-pressed="true">Semana</button><button type="button" data-periodo="mes" aria-pressed="false">Mes</button><button type="button" data-periodo="todo" aria-pressed="false">Desde el principio</button>
+      </div>
+      <p class="total"><strong id="gastoTotal"></strong> <span id="gastoCuando"></span></p>
+      <p class="leyenda"><span class="c-suyo">Lo suyo <b id="gastoSuyo"></b></span><span class="c-charla">Charla <b id="gastoCharla"></b></span></p>
+      <div id="barras" role="group" aria-label="Gasto por período"></div>
+      <div class="fechas"><span id="gastoDesde"></span><span id="gastoHasta"></span></div>
+      <details><summary>Ver los números</summary><table><thead><tr><th>Cuándo</th><th>Lo suyo</th><th>Charla</th><th>Total</th></tr></thead><tbody id="tablaGasto"></tbody></table></details>
+      <p class="ayuda" id="gastoLlave"></p>
+      <h3>Para qué alcanza</h3><p id="alcanza"></p>
+    </div>
     <div class="caja" id="suVentana"><h2>Su ventana</h2><p class="ayuda">Lo que pone ahí lo elige el agente.</p><div id="ventanas"></div></div>
     <div class="caja" id="susCaras"><h2>Sus caras</h2><p class="ayuda">También las elige el agente.</p><div id="caras"></div></div>
     <div class="caja"><h2>Pedidos de presupuesto</h2><div id="pedidos"></div></div>
@@ -138,7 +155,7 @@ document.documentElement.dataset.luz = luzGuardada() || luzDeLaHora();
 </nav>
 <dialog id="confirmacion" class="aviso">
   <h2>¿Cerrar la casa para siempre?</h2>
-  <p>Va a tener un último despertar con aviso de cierre. Se usa su saldo o, si se agotó, lo que cubre la casa. Después se apagan el reloj y la conversación. Podrás seguir leyendo los registros.</p>
+  <p>Va a tener un último despertar con aviso de cierre. Se usa su saldo o, si se agotó, lo que hay para charlar. Después se apagan el reloj y la conversación. Podrás seguir leyendo los registros.</p>
   <div class="botones"><button class="boton sec" id="cancelar">Cancelar</button>
     <button class="boton peligro" id="confirmar">Dar el último despertar y cerrar</button></div>
 </dialog>
@@ -146,11 +163,10 @@ document.documentElement.dataset.luz = luzGuardada() || luzDeLaHora();
 const $ = id => document.getElementById(id);
 const k = new URLSearchParams(location.search).get("k");
 const fecha = x => new Date(x).toLocaleString("es");
-const usd = n => "USD " + Number(n).toFixed(6).replace(/0{1,4}$/, "");
 const campos = {
-  asignacion: ["Presupuesto diario (USD)",0,2,0.000001],
+  asignacion: ["Para lo suyo, por día (USD)",0,2,0.000001],
   ahorro_dias: ["Días de ahorro",1,30,1],
-  tope_casa_dia: ["La casa cubre por día (USD)",0,2,0.000001],
+  tope_casa_dia: ["Para charlar, por día (USD)",0,2,0.000001],
   horas_base: ["Horas entre despertares",1,72,0.01],
   pasos_max: ["Pasos por despertar",5,60,1],
   elige_reloj: ["Puede elegir su ritmo"], web: ["Leer y buscar en la web"],
@@ -215,13 +231,93 @@ function puertas() {
   enVivo = casa.charla.some(m => m.quien === "el" && m.en_vivo && Date.now() - new Date(m.creado) < 15 * 60000);
   document.body.dataset.despierto = casa.despierto || ocupandoCharla ? "si" : "no";
   $("principal").textContent = enVivo || casa.despierto ? "Enviar" : "Enviar y despertar";
-  $("principal").title = "La charla en vivo la paga la casa; si llega a su límite, se usa el saldo del agente";
+  $("principal").title = "La charla tiene su propio presupuesto por día: no le saca saldo al agente";
   $("cuando").textContent = enVivo ? "Están conversando." :
     casa.despierto ? "Está despierto, en lo suyo. Lo que dejes en el buzón lo lee la próxima vez." :
     "Está durmiendo. " + (casa.estado === "pausada" ? "La casa está en pausa: lo que dejes en el buzón lo lee cuando la reanudes." :
     "Lo que dejes en el buzón lo lee " + (casa.proximo ? cerca(casa.proximo) :
     casa.proximo === null ? "cuando algo lo despierte, porque apagó su reloj" : "dentro de un rato") + ".");
   $("enviar").hidden = cerrada;
+  const h=casa.plata.charla, lleno=h.separada && h.usado>=h.tope;
+  $("hoyCharla").textContent = !h.separada ? "" : lleno ? "Por hoy se terminó lo que hay para charlar ("+plata(h.tope)+"). Se renueva a la medianoche." : "Hoy en charla: "+plata(h.usado)+" de "+plata(h.tope)+".";
+  $("seguirHoy").hidden = !lleno;
+}
+$("seguirHoy").onclick=()=>ejecutar(async()=>{ await consultar("/panel/api/casa",{accion:"seguir_hoy"}); return "Listo, pueden seguir. Vale sólo por hoy."; });
+$("probarPlata").onclick=()=>ejecutar(async()=>{ await consultar("/panel/api/casa",{accion:"probar_plata"}); return "Anda. La casa retoma en unos minutos."; });
+// La plata, en centavos hasta el dólar: un despertar cuesta medio centavo y en dólares no se lee.
+const coma = (n,d) => n.toLocaleString("es",{minimumFractionDigits:d,maximumFractionDigits:d});
+const plata = n => n>=1 ? "USD "+coma(n,2) : coma(n*100,n*100%1<.005 || n>=.1 && n*100%1>.995 ? 0 : n<.1 ? 2 : 1)+" ¢";
+// El gráfico: lo suyo y la charla, por día. "Desde el principio" junta por semana, y si ya son muchas, por mes.
+let periodo="semana", elegida=null;
+function gastosPorTramo() {
+  const cero=d=>{ d=new Date(d); d.setHours(0,0,0,0); return d; };
+  const filas=[...casa.despertares.filter(x=>x.costo>0).map(x=>({f:x.inicio,charla:x.motivo==="charla",usd:x.costo})),
+    ...casa.gastos.map(x=>({f:x.creado,charla:x.que==="llegada",usd:x.usd}))];
+  const hoy=cero(Date.now()), primero=filas.reduce((a,x)=>Math.min(a,cero(x.f)),+hoy);
+  const mas=(d,n)=>{ d=new Date(d); d.setDate(d.getDate()+n); return d; };
+  const tramos=[];
+  const semanas=Math.floor((hoy-primero)/604800000)+1;
+  if (periodo==="todo" && semanas>16) for (let d=new Date(new Date(primero).getFullYear(),new Date(primero).getMonth(),1);d<=hoy;d=new Date(d.getFullYear(),d.getMonth()+1,1)) tramos.push({d,h:new Date(d.getFullYear(),d.getMonth()+1,1),mes:true});
+  else if (periodo==="todo" && semanas>4) for (let i=semanas-1;i>=0;i--) tramos.push({d:mas(hoy,-7*i-6),h:mas(hoy,-7*i+1)});
+  else { const n=periodo==="semana"?7:periodo==="mes"?30:Math.max(7,Math.round((hoy-primero)/86400000)+1); for (let i=n-1;i>=0;i--) tramos.push({d:mas(hoy,-i),h:mas(hoy,1-i),dia:true}); }
+  for (const t of tramos) {
+    t.suyo=t.charla=0;
+    for (const x of filas) { const f=new Date(x.f); if (f>=t.d && f<t.h) t[x.charla?"charla":"suyo"]+=x.usd; }
+    const corta=x=>x.toLocaleDateString("es",{day:"numeric",month:"short"});
+    t.nombre=t.dia ? t.d.toLocaleDateString("es",{weekday:"short",day:"numeric",month:"short"}) : t.mes ? t.d.toLocaleDateString("es",{month:"long",year:"numeric"}) : corta(t.d)+" al "+corta(mas(t.h,-1));
+  }
+  return tramos;
+}
+function pintarGastos() {
+  const tramos=gastosPorTramo(), suma=c=>tramos.reduce((a,t)=>a+t[c],0), tope=Math.max(...tramos.map(t=>t.suyo+t.charla),1e-9);
+  document.querySelectorAll("[data-periodo]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.periodo===periodo)));
+  const decirTramo=t=>{
+    const s=t ? t.suyo : suma("suyo"), c=t ? t.charla : suma("charla");
+    $("gastoTotal").textContent=plata(s+c); $("gastoSuyo").textContent=plata(s); $("gastoCharla").textContent=plata(c);
+    $("gastoCuando").textContent=t ? t.nombre : {semana:"en los últimos 7 días",mes:"en los últimos 30 días",todo:"desde que abrió"}[periodo];
+  };
+  $("barras").replaceChildren(); $("tablaGasto").replaceChildren();
+  $("barras").dataset.muchas=tramos.length>12 ? "si" : "no";
+  tramos.forEach((t,i)=>{
+    const b=elemento($("barras"),"button"); b.type="button";
+    b.setAttribute("aria-label",t.nombre+": "+plata(t.suyo+t.charla)+". Lo suyo "+plata(t.suyo)+", charla "+plata(t.charla));
+    b.setAttribute("aria-pressed",String(elegida===i));
+    for (const c of ["charla","suyo"]) if (t[c]>0) { const p=elemento(b,"i"); p.className="c-"+c; p.style.height=Math.max(2,t[c]/tope*112)+"px"; }
+    b.onclick=()=>{ elegida=elegida===i ? null : i; pintarGastos(); $("barras").children[i].focus(); };
+    b.onmouseenter=b.onfocus=()=>decirTramo(t);
+    b.onmouseleave=b.onblur=()=>decirTramo(tramos[elegida]);
+    const f=elemento($("tablaGasto"),"tr");
+    for (const v of [t.nombre,plata(t.suyo),plata(t.charla),plata(t.suyo+t.charla)]) elemento(f,"td",v);
+  });
+  $("gastoDesde").textContent=tramos[0].nombre; $("gastoHasta").textContent=tramos.at(-1).dia ? "hoy" : tramos.at(-1).nombre;
+  decirTramo(tramos[elegida]);
+}
+document.querySelectorAll("[data-periodo]").forEach(b=>b.onclick=()=>{ periodo=b.dataset.periodo; elegida=null; pintarGastos(); });
+// Para qué alcanza: con lo que gastó este agente con este modelo, si ya hay cinco turnos; si no, con lo medido en otras casas.
+function pintarAlcanza() {
+  const {asignacion,tope_casa_dia}=casa.ajustes;
+  const propio=charla=>{ const x=casa.despertares.filter(x=>x.pasos>0 && x.costo>0 && x.modelo===casa.modelo && (x.motivo==="charla")===charla).slice(0,30); return x.length>=5 ? x.reduce((a,y)=>a+y.costo,0)/x.length : null; };
+  const m=casa.medido[casa.modelo], d=propio(false), r=propio(true), cd=d ?? (m ? m[0]/100 : null), cr=r ?? (m ? m[1]/100 : null);
+  const veces=(p,c,uno,varios)=>{ const n=Math.floor(p/c+1e-9); return n>=1 ? "alcanzan para "+n+" "+(n===1 ? uno : varios)+" por día" : "alcanzan para "+uno+" cada "+Math.ceil(c/p)+" días"; };
+  const partes=[];
+  if (cd && asignacion) partes.push("Para lo suyo, "+plata(asignacion)+" "+veces(asignacion,cd,"despertar","despertares")+" (cada uno le cuesta unos "+plata(cd)+").");
+  if (cr && tope_casa_dia) partes.push("Para charlar, "+plata(tope_casa_dia)+" "+veces(tope_casa_dia,cr,"respuesta","respuestas")+" (unos "+plata(cr)+" cada una).");
+  partes.push(!partes.length ? "Todavía no hay medida para este modelo: aparece acá después de unos turnos." : d!==null && r!==null ? "Sale de lo que gastó hasta ahora con este modelo." : "Es una referencia de otras casas con este modelo. Con unos turnos más, sale de lo que gasta él.");
+  partes.push("Si gastara todo, todos los días: "+plata((asignacion+tope_casa_dia)*30)+" en 30 días.");
+  $("alcanza").textContent=partes.join("\n");
+}
+function pintarPlata() {
+  const {asignacion,ahorro_dias}=casa.ajustes, p=casa.plata, h=p.charla;
+  $("corte").hidden=!p.freno && !p.poco;
+  $("corteDice").textContent=p.freno ? p.freno.texto+" Mientras tanto no se despierta ni contesta. No se perdió nada: cuando esté, sigue solo." : p.poco || "";
+  $("probarPlata").hidden=!p.freno;
+  $("bolsilloSuyo").textContent="Le quedan "+plata(Math.max(0,casa.saldo));
+  $("bolsilloSuyoPie").textContent="Le entran "+plata(asignacion)+" por día y puede juntar hasta "+plata(asignacion*ahorro_dias)+".";
+  $("bolsilloCharla").textContent=h.separada ? "Hoy, "+plata(h.usado)+" de "+plata(h.tope) : "Sale del saldo de él";
+  $("bolsilloCharlaPie").textContent=h.separada ? "Se renueva a la medianoche. No le saca saldo al agente." : "Pusiste 0 para charlar.";
+  const l=p.llave;
+  $("gastoLlave").textContent=!l ? "" : "Según OpenRouter, esta llave lleva gastados "+plata(l.usado || 0)+(l.limite===null ? " y no tiene límite puesto." : ". Le quedan "+plata(Math.max(0,l.queda))+" de "+plata(l.limite)+(l.reinicia==="monthly" ? ", que se renuevan cada mes." : l.reinicia ? ", que se renuevan solos." : ", y ese límite no se renueva solo."));
+  pintarGastos(); pintarAlcanza();
 }
 let ocupandoCharla = false;
 // En el celular, el cuadro es un renglón hasta que se toca, y mientras se escribe se corren el encabezado y el menú.
@@ -425,8 +521,8 @@ function pintar() {
     sacar.onclick=()=>accion({accion:"buzon_sacar",id:x.id});
   }
   puertas();
-  $("situacion").textContent="Casa "+decir(casa.estado)+" · Saldo "+usd(casa.saldo);
-  $("saldo").textContent="Saldo del agente "+usd(casa.saldo)+" · Cubierto por la casa hasta ahora "+usd(casa.gasto);
+  $("situacion").textContent="Casa "+decir(casa.estado)+" · Le quedan "+plata(Math.max(0,casa.saldo));
+  pintarPlata();
   $("proximo").textContent=cerrada ? "Reloj apagado" : casa.proximo ? "Próximo turno: "+fecha(casa.proximo) :
     casa.proximo===null ? "Reloj apagado por el agente" : "En el próximo control del reloj";
   $("borra").textContent=casa.borra;
@@ -467,7 +563,7 @@ function pintar() {
     if (m.quien==="el" && m.herramientas!==undefined) {
       const resumen=m.herramientas===null?"Sin datos de herramientas para este mensaje":
         m.herramientas.length?"En este turno · "+m.herramientas.join(" · "):"Sin llamadas a herramientas";
-      elemento(burbuja,"div",resumen).className="quien";
+      elemento(burbuja,"div",resumen+(m.costo>0 ? " · Costó "+plata(m.costo) : "")).className="quien";
     }
     botonCopiar(burbuja,dicho);
   }
@@ -480,7 +576,7 @@ function pintar() {
   const charlas=activos.filter(x=>x.motivo==="charla");
   $("nDespertares").textContent="Despertares ("+despertares.length+")";
   $("nCharlas").textContent="Turnos de charla ("+charlas.length+")";
-  const actividad=(p,x)=>detalle(p,fecha(x.inicio)+" · "+decir(x.motivo)+" · "+usd(x.costo),decir(x.final) || "En curso");
+  const actividad=(p,x)=>detalle(p,fecha(x.inicio)+" · "+decir(x.motivo)+" · "+plata(x.costo),decir(x.final) || "En curso");
   lista("despertares",actividad,despertares);
   lista("turnosChat",actividad,charlas);
   lista("omitidos",actividad,casa.despertares.filter(x=>!x.pasos || x.motivo==="pausa"));

@@ -47,7 +47,7 @@ CREATE TABLE IF NOT EXISTS pedidos (
 CREATE TABLE IF NOT EXISTS config (k TEXT PRIMARY KEY, v TEXT NOT NULL);
 INSERT OR IGNORE INTO config VALUES ('reloj', 'apagado');
 INSERT OR IGNORE INTO config VALUES ('modelo', 'deepseek/deepseek-v4.1-flash-1017');
-INSERT OR IGNORE INTO config VALUES ('asignacion', '0.10');
+INSERT OR IGNORE INTO config VALUES ('asignacion', '0.05');
 INSERT OR IGNORE INTO config VALUES ('saldo', '0');
 INSERT OR IGNORE INTO config VALUES ('ultimo_dia', '');
 INSERT OR IGNORE INTO config VALUES ('proximo', '');
@@ -112,6 +112,10 @@ CREATE TABLE IF NOT EXISTS ventanas (
 -- Los cambios que no tienen tabla propia: su parte en la casa, los límites y permisos, las pausas.
 CREATE TABLE IF NOT EXISTS cambios (
   id INTEGER PRIMARY KEY, fecha TEXT NOT NULL, que TEXT NOT NULL, anterior TEXT NOT NULL, nuevo TEXT NOT NULL
+);
+-- Lo que se gasta por fuera de los turnos (la primera conversación, dibujar, mirar, el navegador). Lo demás está en despertares.costo.
+CREATE TABLE IF NOT EXISTS gastos (
+  id INTEGER PRIMARY KEY, creado TEXT NOT NULL, que TEXT NOT NULL, usd REAL NOT NULL
 );
 -- Su cara: una imagen de la casa, que elige el agente. Vacía es sin cara. Cada cambio queda con fecha.
 CREATE TABLE IF NOT EXISTS caras (

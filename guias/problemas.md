@@ -51,7 +51,14 @@ A veces busca un nombre que no existe. Las que más se confunden:
 
 ## Lo que hace la casa
 
-**No contesta, o contesta "Sin saldo".** Mirá el saldo y si la casa llegó a su tope de hoy. Con los dos agotados, vuelve mañana, o la persona sube los límites en *Condiciones*. Si un turno dice *error del modelo*, el problema está en OpenRouter: que la persona mire si le queda crédito y si la llave llegó a su límite. `node instalar.mjs probar <el nombre> <la dirección> --actualizacion` prueba la llave.
+**No contesta por la plata.** Hay cuatro topes, y el panel dice cuál es:
+
+- *Por hoy se terminó lo que hay para charlar*: se renueva a la medianoche, o la persona aprieta *Seguir hoy*, abajo de la conversación. Para que no pase seguido, que suba *Para charlar, por día* en *Condiciones*.
+- *Sin saldo* en un despertar: el agente gastó lo suyo. Le entra más al otro día. Se sube en *Condiciones*, en *Para lo suyo, por día*.
+- *La llave de OpenRouter llegó a su límite*: que la persona le suba el límite a la llave en openrouter.ai/settings/keys. **Cargar crédito no lo arregla.** Conviene que el límite se renueve cada mes.
+- *Se terminó el crédito de la cuenta*: que la persona cargue en openrouter.ai/settings/credits.
+
+En los dos últimos, la casa deja de intentar, prueba sola cada media hora y sigue cuando vuelve. Para no esperar está *Ya está, probar ahora*. Si un turno dice *error del modelo* y no es ninguno de éstos, el problema está en OpenRouter o en el modelo: probá otra vez en un rato. `node instalar.mjs probar <el nombre> <la dirección> --actualizacion` prueba la llave.
 
 **Dejó de dibujar o de mirar imágenes, y antes andaba.** Las dos cosas las hace la IA de Cloudflare, que en la cuenta gratis tiene un cupo por día: alcanza para unos 130 dibujos. Si se pasa, da error hasta que se renueva, a las 00:00 UTC (las 21 de Buenos Aires).
 

@@ -246,6 +246,28 @@ input[type=text], input[type=number], select, textarea { background:var(--blanco
   .casa > nav button { padding:7px 0; }
 }
 
+/* Lo que va gastando. Los dos colores se distinguen también sin ver bien los colores; cambiarlos es volver a probarlos. */
+:root { --suyo:#2a6fb0; --charla:#cc6f28; } :root[data-luz=noche] { --suyo:#4a8fd4; --charla:#d67f36; }
+.bolsillos { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; margin:10px 0 20px; }
+.bolsillos > div { background:var(--blanco); border:1px solid var(--linea); border-radius:12px; padding:12px 16px; }
+.bolsillos b { display:block; font-size:13px; font-weight:600; color:var(--suave); } .bolsillos span { font-size:18px; font-weight:600; } .bolsillos small { display:block; color:var(--suave); font-size:13px; }
+.periodos { display:inline-flex; gap:2px; border:1px solid var(--linea); border-radius:99px; padding:3px; }
+.periodos button { border:0; background:none; color:var(--suave); font:inherit; font-size:14px; padding:6px 14px; border-radius:99px; cursor:pointer; }
+.periodos button[aria-pressed=true] { background:var(--acento); color:var(--sobre); }
+.casa .caja .total { margin:14px 0 2px; color:var(--suave); } .total strong { font-size:28px; color:var(--tinta); margin-right:4px; }
+.casa .caja .leyenda { display:flex; flex-wrap:wrap; gap:4px 18px; margin:0 0 12px; font-size:14px; color:var(--suave); } .leyenda b { color:var(--tinta); }
+.leyenda span::before { content:""; display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:7px; }
+.leyenda .c-suyo::before, #barras .c-suyo { background:var(--suyo); } .leyenda .c-charla::before, #barras .c-charla { background:var(--charla); }
+#barras { display:flex; height:120px; border-bottom:1px solid var(--linea); }
+#barras button { flex:1; min-width:0; height:100%; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; gap:2px; padding:0 2px; border:0; background:none; border-radius:6px 6px 0 0; cursor:pointer; }
+#barras[data-muchas=si] button { padding:0 1px; }
+#barras button:is(:hover,[aria-pressed=true]) { background:color-mix(in srgb,var(--tinta) 8%,transparent); }
+#barras i { display:block; width:100%; max-width:24px; flex:none; } #barras i:first-child { border-radius:4px 4px 0 0; }
+.fechas { display:flex; justify-content:space-between; font-size:12px; color:var(--suave); margin-top:4px; }
+.casa #plata h3 { font-size:16px; margin:18px 0 4px; } .casa .caja #gastoLlave { margin:12px 0 0; } #plata td { font-variant-numeric:tabular-nums; }
+#corte { flex:none; border:1px solid var(--aviso); border-left-width:5px; border-radius:12px; background:var(--papel); padding:12px 16px; margin-bottom:12px; font-size:14px; } #corte p { margin:0; } #corte .boton { margin:10px 0 0; }
+@media (max-width:540px) { .casa:has(#charla.activo) #corte { margin:0 10px 6px; } .periodos button { padding:6px 11px; } }
+
 /* El idioma del panel, al lado de las luces. */
 .idiomas a { display:grid; place-items:center; min-width:36px; height:36px; border-radius:99px; color:var(--suave); font-size:13px; font-weight:600; text-decoration:none; }
 .idiomas a[aria-current] { background:var(--acento); color:var(--sobre); }

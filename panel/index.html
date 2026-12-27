@@ -49,19 +49,20 @@
     <h2>Presupuesto</h2>
     <p class="ayuda">Lo paga tu cuenta de OpenRouter. Se descuenta por cada paso que piensa.</p>
     <div class="fila">
-      <div><label>Por día <span class="op">(dólares)</span></label><input type="number" id="asignacion" step="0.01" min="0" max="2"></div>
+      <div><label>Para lo suyo, por día <span class="op">(dólares; lo que gasta cuando se despierta solo)</span></label><input type="number" id="asignacion" step="0.01" min="0" max="2"></div>
       <div><label>Puede ahorrar hasta <span class="op">(días)</span></label><input type="number" id="ahorro_dias" min="1" max="30" step="1"></div>
     </div>
     <div class="fila">
-      <div><label>Gastos que cubrís aparte, por día <span class="op">(la conversación con vos; con 0, todo sale de su presupuesto)</span></label><input type="number" id="tope_casa_dia" step="0.01" min="0" max="2"></div>
+      <div><label>Para charlar con vos, por día <span class="op">(aparte: no le saca a lo suyo. Con 0, sale todo de su presupuesto)</span></label><input type="number" id="tope_casa_dia" step="0.01" min="0" max="2"></div>
       <div><label>Modelo</label><select id="modelo"></select></div>
     </div>
-    <div class="fijo" style="margin-top:12px"><b>Presupuesto asignado en 30 días</b><span id="p-mes"></span><br><small class="pie">No quiere decir que lo gaste todo, ni es un tope de facturación: puede haber saldo ahorrado, herramientas con costo aparte y lo que cobre Cloudflare.</small></div>
+    <div class="fijo" style="margin-top:12px"><b>Para qué alcanza</b><span id="p-alcanza"></span></div>
+    <div class="fijo" style="margin-top:12px"><b>Lo máximo en 30 días</b><span id="p-mes"></span><br><small class="pie">No quiere decir que lo gaste todo, ni es un tope de facturación: puede haber saldo ahorrado, herramientas con costo aparte y lo que cobre Cloudflare.</small></div>
   </div>
   <div class="caja">
     <h2>Ritmo</h2>
     <label>Se despierta solo cada <span class="op">(horas, si no elige otra cosa)</span></label><input type="number" id="horas_base" min="1" max="72" style="max-width:200px">
-    <label class="chk"><input type="checkbox" id="elige_reloj"> <span>Puede elegir cuándo despertarse, o apagar su reloj<small>lo que le escribas desde el panel lo despierta siempre: es la línea de emergencia. Lo paga lo que cubrís aparte; si eso está en 0 o ya se gastó en el día, y a él tampoco le queda saldo, no se puede despertar hasta que se recargue.</small></span></label>
+    <label class="chk"><input type="checkbox" id="elige_reloj"> <span>Puede elegir cuándo despertarse, o apagar su reloj<small>lo que le escribas desde el panel lo despierta siempre: es la línea de emergencia. Lo paga lo que hay para charlar; si se termina, podés agregar más por ese día desde el panel. Con 0 para charlar, sale de su saldo, y sin saldo no se puede despertar hasta el día siguiente.</small></span></label>
     <details><summary class="pie">Opciones avanzadas</summary>
       <label>Pasos por despertar, como máximo <span class="op">(cada paso es una vuelta de pensar o usar una herramienta)</span></label><input type="number" id="pasos_max" min="5" max="60" step="1" style="max-width:200px">
     </details>
@@ -167,7 +168,10 @@
   const usd = (x) => "USD " + x.toFixed(2).replace(".", ",");
   function mes() {
     const a = parseFloat($("asignacion").value) || 0, c = parseFloat($("tope_casa_dia").value) || 0;
-    $("p-mes").textContent = `${usd(a * 30)} del agente + ${usd(c * 30)} cubiertos aparte = ${usd((a + c) * 30)}`;
+    $("p-mes").textContent = `${usd(a * 30)} para lo suyo + ${usd(c * 30)} para charlar = ${usd((a + c) * 30)}`;
+    const m = estado?.medido?.[$("modelo").value], veces = (p, uno, varios, c) => { const n = Math.floor(p * 100 / c + 1e-9); return n >= 1 ? `cerca de ${n} ${n === 1 ? uno : varios} por día` : `${uno} cada ${Math.ceil(c / (p * 100))} días`; };
+    $("p-alcanza").textContent = !m ? "De este modelo todavía no tenemos medida. La vas a ver en el panel después de unos turnos." :
+      [a && veces(a, "despertar", "despertares", m[0]), c && veces(c, "respuesta en la charla", "respuestas en la charla", m[1])].filter(Boolean).join(" y ") + ". Es una referencia de otras casas con este modelo; depende de cuánto haga cada vez.";
   }
   function datos() {
     const d = { revision: vista?.revision || 0 };
@@ -207,7 +211,7 @@
     eco("nombre", "#nombre-eco"); eco("punta", ".punta-eco"); eco("trabajo", "#trabajo-eco"); mes(); webNav();
   }
   function webNav() { if (!$("web").checked) $("navegador").checked = false; }
-  ["asignacion", "tope_casa_dia"].forEach((i) => $(i).addEventListener("input", mes));
+  ["asignacion", "tope_casa_dia", "modelo"].forEach((i) => $(i).addEventListener("input", mes));
   $("web").addEventListener("change", webNav);
   $("navegador").addEventListener("change", () => { if ($("navegador").checked) $("web").checked = true; });
   $("acepto").addEventListener("change", () => $("empezar").disabled = !$("acepto").checked);
@@ -217,7 +221,7 @@
     const filas = [
       ["Te llama", i.persona || "—"], ["Nombre", i.nombre || "lo elige el agente"],
       ["Propósito inicial", i.punta || "ninguno"], ["Trabajo", i.trabajo || "ninguno"],
-      ["Presupuesto", `${usd(i.asignacion)} por día, ahorra hasta ${i.ahorro_dias} días; cubrís aparte ${usd(i.tope_casa_dia)} por día`],
+      ["Presupuesto", `${usd(i.asignacion)} por día para lo suyo, ahorra hasta ${i.ahorro_dias} días; ${usd(i.tope_casa_dia)} por día para charlar`],
       ["Modelo", NOMBRES[i.modelo] || i.modelo], ["Ritmo", `cada ${i.horas_base} horas; elige su reloj: ${s(i.elige_reloj)}; hasta ${i.pasos_max} pasos`],
       ["Herramientas", [i.web && "web", i.navegador && "navegador real", i.mirar_imagenes && "mirar imágenes", i.imagenes && "dibujar"].filter(Boolean).join(", ") || "ninguna"],
       ["Diario", s(i.diario)], ["Te avisa por", estado.telegram ? "el panel y Telegram" : "sólo el panel"],
@@ -243,7 +247,7 @@
     vista = v;
     const iniciada = v.turnos > 0;
     pintarHistoria(v.charla);
-    $("puerta").textContent = iniciada ? "" : "Empieza el agente. La charla usa primero lo que cubre la casa y después el presupuesto del agente. Al empezar se guardan los datos de inicio.";
+    $("puerta").textContent = iniciada ? "" : "Empieza el agente. Esta primera charla usa lo que hay para charlar y, si no alcanza, el presupuesto del agente. Al empezar se guardan los datos de inicio.";
     document.querySelector('[data-p="nota"]').disabled = !v.nota;
     $("iniciar").hidden = iniciada;
     $("respuesta").hidden = !iniciada || !!v.nota;

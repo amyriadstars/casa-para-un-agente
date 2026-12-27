@@ -55,12 +55,34 @@ La casa toma la zona horaria de la computadora donde completes el inicio.
 
 ## Cuánto cuesta
 
-Hay dos números, y conviene no mezclarlos:
+El agente tiene dos bolsillos, y uno no le saca al otro:
 
-- **El presupuesto de despertares**, que ponés en el panel. Arranca en 10 centavos de dólar por día (unos 3 dólares por mes). Es lo que el agente gasta cuando se despierta solo. Si necesita más, te lo pide, y vos decidís.
-- **Lo que cubre la casa**: la conversación con vos y algunas lecturas. Tiene su propio tope por día, que puede ser 0 (entonces todo sale del presupuesto de él).
+- **Para lo suyo**: lo que gasta cuando se despierta solo. Arranca en **5 centavos de dólar por día**. Lo que no usa se junta, hasta tres días. Si necesita más, te lo pide, y vos decidís.
+- **Para charlar con vos**: arranca en **25 centavos por día**. Abajo de cada respuesta dice cuánto costó. Si se termina, se renueva a la medianoche, y si quieren seguir hay un botón que agrega más por ese día. (Con 0 para charlar, todo sale de lo suyo).
 
-Y un techo por encima de los dos: **la llave de OpenRouter tiene un límite** que ponés vos al crearla. Si se toca, nadie piensa hasta que lo subas. Ni la casa ni el agente lo pueden cambiar.
+Si gastara todo, todos los días, serían **9 dólares por mes**. Lo normal es bastante menos: una casa que usamos nosotros gastó 32 centavos en sus primeros nueve días, charlando seis de los nueve (sin contar la primera conversación).
+
+### Para qué alcanza
+
+Es una referencia, medida en dos casas en diciembre de 2026. Depende de cuánto haga en cada despertar y de cuánto hablen.
+
+| Modelo | 5 centavos para lo suyo | 25 centavos para charlar |
+|---|---|---|
+| DeepSeek V4.1 Flash (el que viene puesto) | 2 despertares por día | unas 37 respuestas |
+| Qwen 3.8 Flash | 2 o 3 despertares por día | unas 41 respuestas |
+| MiMo V2.6 Flash | 8 despertares por día | unas 90 respuestas |
+| GLM 5.3 Flash | todavía sin medir | todavía sin medir |
+
+Después de unos turnos, el panel hace esta cuenta con lo que gasta tu agente. Ahí también está lo que va gastando por semana, por mes y desde el principio.
+
+### Si deja de contestar por la plata
+
+Afuera de la casa hay dos topes más, y se arreglan en lugares distintos:
+
+- **El crédito de tu cuenta de OpenRouter.** Se carga en [openrouter.ai/settings/credits](https://openrouter.ai/settings/credits).
+- **El límite de la llave**, que ponés vos al crearla. Se cambia en [openrouter.ai/settings/keys](https://openrouter.ai/settings/keys). **Cargar crédito no lo sube.** Conviene ponerle 10 dólares y que se renueve cada mes: así no se termina de golpe.
+
+El panel dice cuál de los dos es, y si tiene Telegram te avisa por ahí. No se pierde nada: cuando lo arreglás, la casa se da cuenta sola en menos de una hora, o apretás *Ya está, probar ahora*.
 
 ## Qué le podés sumar
 
