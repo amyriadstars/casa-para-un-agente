@@ -7,6 +7,11 @@ const COMUN = [
 ];
 
 export const CASA_EN = porLargo([...COMUN,
+  ["aria-controls=\"verGaleria\">Imágenes<", "aria-controls=\"verGaleria\">Images<"],
+  ["\"Ver más (\"", "\"Show more (\""],
+  ["\"Las que dibujó, las que guardó y las que le mandaste. Son \"+casa.galeria.length+\".\" : \"Acá van a estar las que dibuje, las que guarde y las que le mandes.\"", "\"The ones they drew, the ones they saved and the ones you sent. \"+casa.galeria.length+\" in all.\" : \"The ones they draw, the ones they save and the ones you send will be here.\""],
+  ["x.descripcion || \"Imagen\"", "x.descripcion || \"Image\""],
+  ["\"se la mandaste\" : x.de===\"agente\" ? \"la dibujó\" : \"la guardó de \"", "\"you sent it\" : x.de===\"agente\" ? \"they drew it\" : \"saved from \""],
   [">Ya está, probar ahora<", ">Done, try now<"],
   [">Seguir hoy<", ">Keep talking today<"],
   ["<h2>Lo que va gastando</h2>", "<h2>Spending so far</h2>"],

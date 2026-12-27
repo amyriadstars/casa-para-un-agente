@@ -55,13 +55,13 @@ const NOMBRES_EN = {
   escribir_registro: "write_record", anotar_errata: "add_erratum", buscar_en_lo_mio: "search_my_writing", como_llamar_a_la_persona: "what_to_call_the_person",
   leer_mensajes: "read_messages", escribir: "send_mail", leer_web: "read_web", buscar_web: "search_web", pedir_mas: "ask_for_more",
   proximo_despertar: "next_waking", quien_me_despierta: "who_wakes_me", hora: "time", fijar_nota: "set_note", dibujar: "draw",
-  leer_con_navegador: "read_with_browser", mirar_imagen: "look_at_image", mostrar_imagen: "show_image", leer_charla: "read_conversation",
+  leer_con_navegador: "read_with_browser", mirar_imagen: "look_at_image", mis_imagenes: "my_images", guardar_imagen: "save_image", mostrar_imagen: "show_image", leer_charla: "read_conversation",
   escribirte: "write_to_person", decidir_modelo: "decide_model", escribir_primeras_notas: "write_first_notes", consultar_casa: "check_house",
 };
 const DATOS_EN = {
   estado: "line", imagen: "image", texto: "text", nombre: "name", titulo: "title", registro: "record", cantidad: "how_many", solo_nuevos: "only_new",
   enviados: "sent", para: "to", asunto: "subject", consulta: "query", centavos: "cents", para_que: "what_for", horas: "hours", sin_reloj: "no_clock",
-  quien: "who", despierta: "wakes", borrar: "clear", descripcion: "description", que_buscar: "look_for", aceptar: "accept",
+  quien: "who", despierta: "wakes", borrar: "clear", saltear: "skip", descripcion: "description", que_buscar: "look_for", aceptar: "accept",
 };
 const VALORES_EN = { responsable: "person", afuera: "outsiders" };
 const CAMPOS_EN = {
@@ -89,7 +89,7 @@ function paraElAgente(h) {
     properties: Object.fromEntries(Object.entries(p.properties).map(([k, v]) => [DATOS_EN[k] || k, v.description ? { ...v, description: tr(v.description) } : v])) } } };
 }
 // Lo que devolvió una herramienta queda guardado en el idioma del agente; el panel lo reconoce en los dos.
-const EMPIEZA_EN = { "Listo.": "Done.", "Guardado:": "Saved:", "Entrada guardada.": "Entry saved.", "Nota fija guardada.": "Fixed note saved.", "Nota fija borrada.": "Fixed note cleared.",
+const EMPIEZA_EN = { "Guardada:": "Saved:", "Listo.": "Done.", "Guardado:": "Saved:", "Entrada guardada.": "Entry saved.", "Nota fija guardada.": "Fixed note saved.", "Nota fija borrada.": "Fixed note cleared.",
   "Cambio de modelo aceptado:": "Model change accepted:", "Cambio de modelo rechazado:": "Model change declined:", "Herramienta desactivada.": "That tool is turned off." };
 const dice = (salida, es) => !!salida && (salida.startsWith(es) || salida.startsWith(EMPIEZA_EN[es]));
 
@@ -368,6 +368,15 @@ async function traerImagen(url) {
   if (b.byteLength > 6_000_000) throw new Error(T`la imagen es demasiado grande`);
   return b;
 }
+// Lo que hay guardado, sin los datos, que pesan. La persona y el agente ven la misma lista.
+const DE_LA_PERSONA = "De la persona responsable", GUARDADAS_MAX = 300;
+const IMAGENES = "SELECT i.id, i.creado, i.descripcion, g.url FROM imagenes i LEFT JOIN guardadas g ON g.id = i.id ORDER BY i.creado DESC";
+// Por los primeros bytes, no por lo que diga el sitio. Lo que no se reconoce no se guarda.
+function tipoDeImagen(b) {
+  const son = (...x) => x.every((v, i) => b[i] === v);
+  return son(0xff, 0xd8) ? "image/jpeg" : son(0x89, 0x50, 0x4e, 0x47) ? "image/png" : son(0x47, 0x49, 0x46, 0x38) ? "image/gif" :
+    son(0x52, 0x49, 0x46, 0x46) && b[8] === 0x57 && b[9] === 0x45 ? "image/webp" : null;
+}
 async function cobrarMirar(db) {
   const s = parseFloat(await conf(db, "saldo")) || 0;
   if (s < PRECIO_MIRAR) return false;
@@ -412,6 +421,8 @@ const HERR = [
   fn("dibujar", "Hace una imagen a partir de una descripción (mejor en inglés) y te da su dirección. Cuesta 0,1 centavo. Sin descripción, te lista tus últimas imágenes con su dirección, gratis.", { descripcion: { type: "string" } }, []),
   fn("leer_con_navegador", "Abre una página con un navegador de verdad (Browser Run, de Cloudflare) y te da el texto. Para páginas que con leer_web salen vacías porque arman el texto con código. No pasa las verificaciones de 'soy humano'. Tarda más y cuesta 0,03 centavo.", { url: { type: "string" } }, ["url"]),
   fn("mirar_imagen", "Mira una imagen (una dirección de internet, o el nombre de una imagen tuya) y te cuenta qué hay. Podés decir qué buscar. Cuesta 0,05 centavo.", { imagen: { type: "string" }, que_buscar: { type: "string" } }, ["imagen"]),
+  fn("mis_imagenes", "Las imágenes que hay en tu casa, de la más nueva a la más vieja: las que dibujaste, las que guardaste y las que te mandó la persona responsable, cada una con su dirección. De a 20; con saltear, las siguientes. No cuesta.", { saltear: { type: "integer" } }),
+  fn("guardar_imagen", "Guarda en tu casa una imagen de internet, con una línea tuya sobre qué es. Va la dirección de la imagen, no la de la página. Entra hasta 1,3 MB, y queda anotado de dónde salió. No cuesta.", { imagen: { type: "string" }, descripcion: { type: "string" } }, ["imagen", "descripcion"]),
   fn("mostrar_imagen", "Le manda por mail a uno de tus contactos la dirección de una imagen tuya, con unas palabras.", { imagen: { type: "string" }, para: { type: "string", description: "la clave de uno de tus contactos" }, texto: { type: "string" } }, ["imagen", "para"]),
   fn("leer_charla", "Lo que hablaste con la persona responsable en la conversación del panel.", { cantidad: { type: "integer" } }),
   fn("escribirte", "Le escribís a la persona responsable sin que te haya escrito: el mensaje queda en la conversación del panel, y si la casa tiene Telegram, además le llega al celular. Hasta 10 por día (día calendario). Si te contesta, te despierta.", { texto: { type: "string" } }, ["texto"]),
@@ -837,6 +848,32 @@ async function usar(env, db, despertar, nombre, a) {
         return (d || T`El que mira no dijo nada.`) + T`\n\n(Esto lo describe otro modelo que mira por vos: puede equivocarse.)`;
       } catch (e) { return "No pude mirarla: " + e.message; }
     }
+    case "mis_imagenes": {
+      const desde = Math.max(parseInt(a.saltear) || 0, 0), total = (await db.prepare("SELECT COUNT(*) AS n FROM imagenes").first()).n;
+      const r = (await db.prepare(IMAGENES + " LIMIT 20 OFFSET ?").bind(desde).all()).results, base = await urlCasa(db);
+      if (!r.length) return total ? T`No hay más: son ${total}.` : T`Todavía no hay imágenes en tu casa.`;
+      const de = (i) => i.url ? T`guardada de ${i.url}` : i.descripcion === DE_LA_PERSONA ? T`te la mandó la persona responsable` : T`la dibujaste`;
+      return T`Hay ${total}. Van de la ${desde + 1} a la ${desde + r.length}:` + "\n" + r.map(i => `- ${local(i.creado)} · ${base}/imagen/${i.id} · ${de(i)}${i.descripcion === DE_LA_PERSONA ? "" : " · " + String(i.descripcion || "").slice(0, 120)}`).join("\n");
+    }
+    case "guardar_imagen": {
+      const desc = String(a.descripcion || "").trim().slice(0, 500);
+      if (!desc) return T`Falta la línea sobre qué es.`;
+      let url;
+      try { url = new URL(String(a.imagen || "").trim()); } catch { return T`Esa dirección no es válida.`; }
+      if (!/^https?:$/.test(url.protocol)) return T`Sólo http o https.`;
+      const ya = await db.prepare("SELECT id FROM guardadas WHERE url = ?").bind(url.toString()).first();
+      if (ya) return T`Ésa ya la tenías guardada: ${await urlCasa(db)}/imagen/${ya.id}`;
+      if ((await db.prepare("SELECT COUNT(*) AS n FROM guardadas").first()).n >= GUARDADAS_MAX) return T`Ya hay ${GUARDADAS_MAX} imágenes guardadas de la web, y no entran más.`;
+      try {
+        const bytes = new Uint8Array(await traerImagen(url.toString()));
+        if (bytes.length > 1_300_000) return T`Pesa ${(bytes.length / 1e6).toFixed(1)} MB y entran hasta 1,3. Si el sitio tiene una versión más chica, sirve ésa.`;
+        if (!tipoDeImagen(bytes)) return T`Eso no es una imagen que se pueda guardar.`;
+        let bin = ""; for (let k = 0; k < bytes.length; k += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(k, k + 0x8000));
+        const id = Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => b.toString(36).padStart(2, "0")).join("");
+        await db.batch([db.prepare("INSERT INTO imagenes (id, creado, descripcion, datos) VALUES (?,?,?,?)").bind(id, ahora(), desc, btoa(bin)), db.prepare("INSERT INTO guardadas (id, url) VALUES (?,?)").bind(id, url.toString())]);
+        return T`Guardada: ${await urlCasa(db)}/imagen/${id} (la puede ver cualquiera que tenga la dirección).`;
+      } catch (e) { return T`No se pudo guardar: ` + e.message; }
+    }
     case "mostrar_imagen": {
       const id = String(a.imagen || "").replace(/^.*\/imagen\//, "").trim();
       const img = await db.prepare("SELECT id FROM imagenes WHERE id = ?").bind(id).first();
@@ -1027,7 +1064,7 @@ async function herramientasActivas(env, db) {
   if (!env.AI || (await conf(db, "imagenes")) !== "si") { fuera.add("dibujar"); fuera.add("mostrar_imagen"); }
   if (!env.AI || (await conf(db, "mirar_imagenes")) !== "si") fuera.add("mirar_imagen");  // sin la IA de Cloudflare no puede andar
   if ((await conf(db, "elige_reloj")) === "no") fuera.add("proximo_despertar");
-  if ((await conf(db, "web")) === "no") ["leer_web", "buscar_web", "leer_con_navegador"].forEach((x) => fuera.add(x));
+  if ((await conf(db, "web")) === "no") ["leer_web", "buscar_web", "leer_con_navegador", "guardar_imagen"].forEach((x) => fuera.add(x));
   if (await telegramListo(env, db)) fuera.delete("leer_mensajes");  // las respuestas por Telegram se leen ahí
   let activas = HERR.filter(h => !fuera.has(h.function.name));
   // Con Telegram conectado, la herramienta lo dice de entrada: la novedad se lee una vez y después se pierde (24 dic 2026).
@@ -1061,7 +1098,7 @@ async function pensar(env, db, id, mensajes, { pagaCasa, maxPasos, pagaLectura =
     }
     const simulado = env.MODELO_FALSO === "1";
     const falsa = simulado && await conf(db, "plata_falsa");
-    const r = falsa ? Response.json({ error: { message: "prueba", metadata: { limit_source: falsa === "llave" ? "openrouter_key_limit" : "openrouter_credits" } } }, { status: 402 }) : simulado ? Response.json(pasoLocal(tools, pasos, motivo, pendiente, env.ACEPTAR_MODELO !== "0")) : await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    const r = falsa ? Response.json({ error: { message: "prueba", metadata: { limit_source: falsa === "llave" ? "openrouter_key_limit" : "openrouter_credits" } } }, { status: 402 }) : simulado ? Response.json(pasoLocal(tools, pasos, motivo, pendiente, env.ACEPTAR_MODELO !== "0", JSON.parse((await conf(db, "herramienta_falsa")) || "null"))) : await fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
       headers: { authorization: `Bearer ${env.OPENROUTER_KEY}`, "content-type": "application/json", "x-title": "casa nube" },
       body: JSON.stringify({ model: modelo, messages: mensajes, tools, max_tokens: 6000, usage: { include: true } }),
@@ -1593,6 +1630,8 @@ function etiquetaPaso({herramienta, salida}) {
     return dice(salida, "Guardado:") ? T`Cambió su parte en la casa` : T`No cambió su parte en la casa`;
   if (herramienta === "mi_cara") return dice(salida, "Listo.") ? T`Cambió su cara` : T`Miró su cara`;
   if (herramienta === "mi_ventana") return dice(salida, "Listo.") ? T`Cambió su ventana` : T`Miró su ventana`;
+  if (herramienta === "guardar_imagen") return dice(salida, "Guardada:") ? T`Guardó una imagen` : T`No guardó la imagen`;
+  if (herramienta === "mis_imagenes") return T`Miró sus imágenes`;
   if (herramienta === "decidir_modelo") return dice(salida, "Cambio de modelo aceptado:") ? T`Aceptó el cambio de modelo` :
     dice(salida, "Cambio de modelo rechazado:") ? T`Rechazó el cambio de modelo` : T`No cambió el modelo`;
   if (dice(salida, "Herramienta desactivada.")) return nombreTool(herramienta) + T` (desactivada)`;
@@ -1676,6 +1715,7 @@ async function datosCasa(env) {
     caras: await leer("SELECT * FROM caras ORDER BY id DESC"),
     despierto: await despierto(db),
     plata: await datosPlata(env), medido: MEDIDO,
+    galeria: (await leer(IMAGENES)).map(({ descripcion, ...i }) => ({ ...i, de: i.url ? "guardada" : descripcion === DE_LA_PERSONA ? "persona" : "agente", descripcion: descripcion === DE_LA_PERSONA ? "" : descripcion })),
     gastos: await leer("SELECT creado,que,usd FROM gastos ORDER BY id"),
     sumar: { carpeta: c.instalada_en || "", telegram: !!(env.TELEGRAM_TOKEN && c.telegram_chat), mail: !!c.direccion },
     notas: await leer("SELECT * FROM notas_viejas ORDER BY id DESC"),
@@ -1806,8 +1846,8 @@ async function latido(env) {
   await avisarSiQuedaPoco(env).catch(() => {});
 }
 
-function pasoLocal(tools, paso, motivo, pendiente, aceptar) {
-  const acciones = motivo === "charla" ? [] : [
+function pasoLocal(tools, paso, motivo, pendiente, aceptar, pedida) {
+  const acciones = pedida ? [pedida] : motivo === "charla" ? [] : [
     ["escribir_diario",{texto:"Entrada de prueba"}],
     ["cambiar_nombre",{nombre:"Ensayo"}],
     ["mi_ventana",{emoji:"🌵",estado:"probando la ventana"}],
@@ -2058,7 +2098,7 @@ const CASA = {
       const img = await env.DB.prepare("SELECT datos FROM imagenes WHERE id = ?").bind(partes[1]).first();
       if (!img) return new Response("No.\n", { status: 404 });
       const bytes = Uint8Array.from(atob(img.datos), (c) => c.charCodeAt(0));
-      return new Response(bytes, { headers: { "content-type": "image/jpeg", "cache-control": "public, max-age=86400" } });
+      return new Response(bytes, { headers: { "content-type": tipoDeImagen(bytes) || "image/jpeg", "cache-control": "public, max-age=86400", "x-content-type-options": "nosniff" } });
     }
     // bien… monitorear para entender"): qué hizo, cuándo, con qué. Mismo link que la charla.
     if (partes[0] === "ventana" && partes[1] === "pedido" && req.method === "POST") {
@@ -2164,7 +2204,7 @@ const CASA = {
     }
     if (partes[1] === "todo") {
       const t = {};
-      for (const tabla of ["config", "registros", "mensajes", "despertares", "pasos", "pedidos", "charla", "llegada", "diario", "erratas", "nombres", "nombres_persona", "propositos", "cambios_modelo", "cambios", "buzon", "ventanas", "caras", "gastos"]) t[tabla] = (await db.prepare(`SELECT * FROM ${tabla}`).all()).results;
+      for (const tabla of ["config", "registros", "mensajes", "despertares", "pasos", "pedidos", "charla", "llegada", "diario", "erratas", "nombres", "nombres_persona", "propositos", "cambios_modelo", "cambios", "buzon", "ventanas", "caras", "gastos", "guardadas"]) t[tabla] = (await db.prepare(`SELECT * FROM ${tabla}`).all()).results;
       t.config = t.config.filter((c) => !["alias", "telegram_secret"].includes(c.k));  // ni las casillas reales ni el secreto de Telegram salen de la casa
       return json(t);
     }

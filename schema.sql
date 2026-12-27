@@ -117,6 +117,8 @@ CREATE TABLE IF NOT EXISTS cambios (
 CREATE TABLE IF NOT EXISTS gastos (
   id INTEGER PRIMARY KEY, creado TEXT NOT NULL, que TEXT NOT NULL, usd REAL NOT NULL
 );
+-- De dónde salió cada imagen que el agente guardó de la web. Las que no están acá las dibujó él, o las mandó la persona.
+CREATE TABLE IF NOT EXISTS guardadas (id TEXT PRIMARY KEY, url TEXT NOT NULL);
 -- Su cara: una imagen de la casa, que elige el agente. Vacía es sin cara. Cada cambio queda con fecha.
 CREATE TABLE IF NOT EXISTS caras (
   id INTEGER PRIMARY KEY, fecha TEXT NOT NULL, imagen TEXT NOT NULL

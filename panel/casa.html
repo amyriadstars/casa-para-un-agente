@@ -74,8 +74,10 @@ document.documentElement.dataset.luz = luzGuardada() || luzDeLaHora();
     <div class="caja" id="suVentana"><h2>Su ventana</h2><p class="ayuda">Lo que pone ahí lo elige el agente.</p><div id="ventanas"></div></div>
     <div class="caja" id="susCaras"><h2>Sus caras</h2><p class="ayuda">También las elige el agente.</p><div id="caras"></div></div>
     <div class="caja"><h2>Pedidos de presupuesto</h2><div id="pedidos"></div></div>
-    <div class="caja"><h2 id="nDespertares">Despertares</h2><div id="despertares"></div></div>
-    <div class="caja"><h2 id="nCharlas">Turnos de charla</h2><div id="turnosChat"></div></div>
+    <div class="dos">
+      <div class="caja"><h2 id="nDespertares">Despertares</h2><div id="despertares"></div></div>
+      <div class="caja"><h2 id="nCharlas">Turnos de charla</h2><div id="turnosChat"></div></div>
+    </div>
     <div class="caja"><h2>Pausas e intentos sin pasos</h2><div id="omitidos"></div></div>
     <div class="caja" id="sumarle"><h2>Sumarle algo</h2>
       <p class="ayuda">Se hace con la IA que instaló la casa, o con cualquiera que pueda abrir carpetas de tu computadora. Copiá el mensaje y pegáselo: ya dice dónde está la casa.</p>
@@ -96,10 +98,12 @@ document.documentElement.dataset.luz = luzGuardada() || luzDeLaHora();
         <button class="boton" aria-pressed="true" aria-controls="verNota">Nota</button>
         <button class="boton sec" aria-pressed="false" aria-controls="verRegistros">Registros</button>
         <button class="boton sec" aria-pressed="false" aria-controls="verDiario">Diario</button>
+        <button class="boton sec" aria-pressed="false" aria-controls="verGaleria">Imágenes</button>
       </div>
       <div id="verNota"><p class="quien" id="fechaNota"></p><p id="nota"></p><h3>Versiones anteriores</h3><div id="notas"></div></div>
       <div id="verRegistros" hidden><label>Buscar en título y texto<input type="text" id="buscarRegistros"></label><div id="registros"></div></div>
       <div id="verDiario" hidden><label>Buscar en el diario<input type="text" id="buscarDiario"></label><div id="entradas"></div></div>
+      <div id="verGaleria" hidden><p class="ayuda" id="galeriaPie"></p><div id="galeria"></div></div>
     </div>
     <div class="caja">
       <h2>Descargar todos los escritos</h2>
@@ -481,11 +485,19 @@ for (const ext of ["txt","json"]) $(ext).onclick=async()=>{
   } catch { $("errorArchivo").textContent="No se pudo descargar. Revisá el acceso y volvé a intentar."; }
   finally { $(ext).disabled=false; }
 };
+const desplegadas={};
 function lista(id, dibujar, filas=casa[id]) {
   const contenedor=$(id==="diario"?"entradas":id);
   contenedor.replaceChildren();
-  filas.forEach(x=>dibujar(contenedor,x));
   if (!filas.length) contenedor.textContent="Todavía no hay entradas.";
+  // De a poco: seis, y un botón que despliega más abajo sin cerrar lo que ya está abierto. Lo desplegado se conserva al volver a leer la casa.
+  const mas=(desde,hasta)=>{
+    filas.slice(desde,hasta).forEach(x=>dibujar(contenedor,x));
+    if (hasta>=filas.length) return;
+    const b=elemento(contenedor,"button","Ver más ("+(filas.length-hasta)+")"); b.type="button"; b.className="enlace mas";
+    b.onclick=()=>{ desplegadas[id]=hasta+12; b.remove(); mas(hasta,hasta+12); };
+  };
+  mas(0,desplegadas[id] || 6);
 }
 function detalle(padre,titulo,texto) {
   const d=elemento(padre,"details");
@@ -505,6 +517,14 @@ function pintar() {
   if (puesta) { cara.href=retrato.src="/imagen/"+puesta; retrato.alt="La cara de "+casa.nombre; }
   else { cara.removeAttribute("href"); retrato.removeAttribute("src"); }
   $("mensaje").placeholder="Escribile a "+(casa.nombre || "quien vive acá");
+  $("galeriaPie").textContent=casa.galeria.length ? "Las que dibujó, las que guardó y las que le mandaste. Son "+casa.galeria.length+"." : "Acá van a estar las que dibuje, las que guarde y las que le mandes.";
+  lista("galeria",(p,x)=>{
+    const f=elemento(p,"figure"), a=elemento(f,"a"), i=elemento(a,"img"), pie=elemento(f,"figcaption");
+    a.href=i.src="/imagen/"+x.id; a.target="_blank"; a.rel="noopener"; i.loading="lazy"; i.alt=x.descripcion || "Imagen";
+    elemento(pie,"span",fecha(x.creado)+" · "+(x.de==="persona" ? "se la mandaste" : x.de==="agente" ? "la dibujó" : "la guardó de ")).className="quien";
+    if (x.url) { const de=elemento(pie.firstChild,"a",new URL(x.url).hostname); de.href=x.url; de.target="_blank"; de.rel="noopener noreferrer"; }
+    if (x.descripcion) { const d=elemento(pie,"span",x.descripcion); d.className="que"; d.title=x.descripcion; }
+  });
   $("susCaras").hidden=!casa.caras.length;
   lista("caras",(p,x)=>{ elemento(p,"p",fecha(x.fecha)+(x.imagen?"":" · se la sacó")); if (x.imagen) ponerFoto(p,"/imagen/"+x.imagen); });
   $("suVentana").hidden=!casa.ventanas.length;

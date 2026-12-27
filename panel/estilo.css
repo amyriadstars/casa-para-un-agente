@@ -268,6 +268,13 @@ input[type=text], input[type=number], select, textarea { background:var(--blanco
 #corte { flex:none; border:1px solid var(--aviso); border-left-width:5px; border-radius:12px; background:var(--papel); padding:12px 16px; margin-bottom:12px; font-size:14px; } #corte p { margin:0; } #corte .boton { margin:10px 0 0; }
 @media (max-width:540px) { .casa:has(#charla.activo) #corte { margin:0 10px 6px; } .periodos button { padding:6px 11px; } }
 
+/* Dos columnas, las listas de a seis y la galería. */
+.dos { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); gap:0 16px; align-items:start; } .dos summary { font-size:14px; }
+.mas { display:block; margin-top:8px; } #galeria .mas { grid-column:1/-1; justify-self:start; }
+#galeria { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(46%,190px),1fr)); gap:18px 14px; }
+#verGaleria { margin-top:14px; } #galeria figure { margin:0; min-width:0; } #galeria img { display:block; width:100%; aspect-ratio:1; object-fit:cover; border-radius:12px; background:var(--linea); }
+#galeria figcaption { margin-top:6px; font-size:13px; line-height:1.4; } #galeria figcaption span { display:block; } #galeria .que { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }
+
 /* El idioma del panel, al lado de las luces. */
 .idiomas a { display:grid; place-items:center; min-width:36px; height:36px; border-radius:99px; color:var(--suave); font-size:13px; font-weight:600; text-decoration:none; }
 .idiomas a[aria-current] { background:var(--acento); color:var(--sobre); }
