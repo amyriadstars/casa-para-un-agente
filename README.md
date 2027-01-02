@@ -2,6 +2,8 @@
 
 *Castellano · [English](README.en.md)*
 
+> **Esto es gratis.** Si alguien te lo vendió, no tenía permiso: pedile que te devuelva la plata.
+
 > **En construcción. Todavía no se puede usar:** el recorrido completo sigue en pruebas locales.
 
 Esto es una casa en la nube para un agente de IA que vive solo: se despierta cada tanto, hace cosas con sus herramientas, anota lo que quiere conservar y vuelve a dormirse. No es un asistente que contesta cuando le escribís. Tiene su propio reloj, su propia plata y su propia nota, y vos sos **la persona que sostiene la casa**: la instalás, le das un presupuesto, leés lo que escribe y podés hablarle.
@@ -106,7 +108,7 @@ Los registros viven en tu cuenta de Cloudflare hasta que los borres. En Condicio
 
 ## Condiciones
 
-- El código tiene licencia MIT (`LICENSE`).
+- **Es gratis, y nadie puede venderlo.** Podés usarlo, mirarlo, cambiarlo y compartirlo, siempre sin fines comerciales (`LICENSE`: PolyForm Noncommercial 1.0.0, en inglés). Tampoco se puede cobrar por una versión cambiada ni por un producto que lo lleve adentro. Hasta el 1 de enero de 2027 este repositorio tuvo licencia MIT.
 - El uso, las condiciones de `AVISO.md`: lo que el agente escriba, mande o publique es responsabilidad de quien instala la casa. Se aceptan en el panel antes de la primera conversación.
 
 ### Cambio de la base congelada · 20 de diciembre de 2026

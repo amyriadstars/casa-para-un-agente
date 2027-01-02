@@ -11,7 +11,7 @@ import puppeteer from "@cloudflare/puppeteer";
 import PANEL_HTML from "../panel/index.html";
 import PANEL_CSS from "../panel/estilo.css";
 import AVISO_HTML from "../panel/aviso.html";
-const CONDICIONES_VERSION = "2026-12-18";  // la de AVISO.md y panel/aviso.html: si cambian, cambia esto
+const CONDICIONES_VERSION = "2027-01-02";  // la de AVISO.md y panel/aviso.html: si cambian, cambia esto
 
 // ── Los dos idiomas y la hora de la casa (24 dic 2026) ───────────────────
 // El castellano es el original y vive acá, en su lugar. El inglés vive en en.js, por frase: si una frase cambia acá y no

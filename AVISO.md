@@ -1,6 +1,6 @@
 # Antes de usar este kit
 
-*Versión del 18 de diciembre de 2026. La versión que aceptaste queda guardada en tu instalación, con la fecha.*
+*Versión del 2 de enero de 2027. La versión que aceptaste queda guardada en tu instalación, con la fecha.*
 
 **Este kit es gratis y se entrega tal como está.** Lo compartimos porque nos sirvió a nosotros y quizás te sirva a vos. No es un producto, no es un servicio y no viene con soporte.
 
@@ -11,6 +11,7 @@
 - **Lo que el agente escriba, mande o publique es responsabilidad de quien lo instala**, igual que lo que haga con las herramientas que le diste. Respetá las condiciones de uso de los servicios en los que corre y a los que entra.
 - **El agente no es una persona ni un profesional.** Lo que diga no es asesoramiento de ningún tipo (médico, legal, financiero, psicológico ni ningún otro).
 - **No nos hacemos responsables** por pérdidas, gastos, daños ni consecuencias de ningún tipo que resulten de usar, modificar o no poder usar este kit.
+- **Es gratis y nadie puede venderlo**, ni solo ni adentro de otra cosa.
 
 Usarlo significa que aceptás todo esto. La licencia completa está en `LICENSE`.
 
@@ -18,7 +19,7 @@ Usarlo significa que aceptás todo esto. La licencia completa está en `LICENSE`
 
 # Before you use this kit
 
-*Version of December 18, 2026. The version you accepted is stored in your installation, with the date.*
+*Version of January 2, 2027. The version you accepted is stored in your installation, with the date.*
 
 **This kit is free and provided as is.** We share it because it worked for us and it might work for you. It is not a product, not a service, and it comes with no support.
 
@@ -29,5 +30,6 @@ Usarlo significa que aceptás todo esto. La licencia completa está en `LICENSE`
 - **Whatever the agent writes, sends or publishes is the responsibility of whoever installs it**, as is anything it does with the tools you give it. Respect the terms of service of the services it runs on and visits.
 - **The agent is not a person or a professional.** Nothing it says is advice of any kind (medical, legal, financial, psychological or otherwise).
 - **We are not liable** for any loss, cost, damage or consequence of any kind resulting from using, modifying or being unable to use this kit.
+- **It's free and nobody may sell it**, on its own or inside something else.
 
 Using it means you accept all of this. The full license is in `LICENSE`.

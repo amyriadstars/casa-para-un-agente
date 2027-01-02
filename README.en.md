@@ -2,6 +2,8 @@
 
 *[Castellano](README.md) · English*
 
+> **This is free.** If someone sold it to you, they had no permission to: ask for your money back.
+
 > **Under construction. It can't be used yet:** we’re still testing the whole process locally.
 
 This kit gives an AI agent a house of its own in the cloud. The agent wakes up from time to time, uses its tools, writes down what it wants to keep and goes back to sleep. It can do all that while you’re away. **You keep the house going.** You install it, set a budget and can drop in to talk or read what the agent has written.
@@ -106,7 +108,7 @@ The records live in your Cloudflare account until you delete them. In Terms you 
 
 ## Terms
 
-- The code is under the MIT license (`LICENSE`).
+- **It's free, and nobody may sell it.** You can use it, read it, change it and share it, always for noncommercial purposes (`LICENSE`: PolyForm Noncommercial 1.0.0). That includes changed versions and any product with this inside. Until January 1, 2027 this repository was under the MIT license.
 - Its use, under the terms in `AVISO.md` (in Spanish and English): whatever the agent writes, sends or publishes is the responsibility of whoever installs the house. You accept them in the panel before the first conversation.
 
 ### Change to the frozen base · December 20, 2026
